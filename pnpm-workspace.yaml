@@ -4,6 +4,12 @@ packages:
 overrides:
   # Dev/build-only (Vite's bundler); low-sev Windows-only file read. Force patched.
   "esbuild@<0.28.1": ">=0.28.1"
+  # Security advisories. Parents still ask for the vulnerable major.
+  "tar@<8": "^8.1.2"
+  "minimatch@>=10 <11.0.8": "^11.0.10"
+  "glob@>=13 <14.0.6": "^14.0.6"
 allowBuilds:
   esbuild: true
   sharp: true
+minimumReleaseAgeExclude:
+  - tar@8.1.2
