@@ -29,7 +29,7 @@
     "@lg/core": "workspace:^",
     "@lg/db": "workspace:^",
     "@lg/sources": "workspace:^",
-    "fastify": "^5.12.7",
+    "fastify": "^5.12.8",
     "node-cron": "^4.6.0",
     "nodemailer": "^10.6.2",
     "sanitize-html": "^2.18.1",
