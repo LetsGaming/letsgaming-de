@@ -193,18 +193,14 @@ const now = nowList.items;
   // Analytics dashboard, extracted composable (see useAnalytics). Owns its own
   // poll lifecycle; we hand it the shared `tab` ref so it knows when it's showing.
   const {
-    METRIC_LABELS,
-    metricKeys,
     RANGES,
     CLEARS,
-    STACK_COLORS,
     analytics,
     rangeHours,
     customRange,
     setCustomRange,
     clearCustomRange,
     pollFailing,
-    metric,
     loadingA,
     clearing,
     analyticsAt,
@@ -215,26 +211,13 @@ const now = nowList.items;
     zone,
     activeZone,
     setZone,
-    chart,
-    hovered,
-    hoverAt,
-    clearHover,
-    METRIC_SOURCES,
-    SOURCE_LABELS,
-    referrerRules,
-    addReferrerRule,
-    removeReferrerRule,
-    at,
-    atLabel,
-    setAt,
-    selectAt,
-    filterDim,
-    filterKey,
-    selectDimension,
-    clearDimensionFilter,
-    chips,
-    clearFilters,
-  } = useAnalytics({ tab, cms, authed, flash, guarded, autosave, params, setParams });
+    legacy,
+    legacyOpen,
+    legacyLoading,
+    legacyFailed,
+    loadLegacy,
+    setLegacyOpen,
+  } = useAnalytics({ tab, cms, authed, flash, guarded, params, setParams });
 
 function emptyL(): Localized {
   return { en: "" };
@@ -339,20 +322,6 @@ function strip<T>(obj: T): T {
   return clone;
 }
 
-
-// Analytics
-/**
- * The headline metrics, in the order they read as an argument.
- *
- * `pageviews` and `sections` are not two facts, they're a bracket. The log can
- * only say a request *claimed* to be a browser; the beacon can only fire if one
- * actually ran. So page views are the ceiling on human traffic and section views
- * the floor, and the gap is people with JS off, people who opted out, and bots
- * that lied about being bots. `bots` is the ones that didn't lie.
- *
- * Still hand-matched to the server's `chart` object, see SWEEP §4. That's the
- * next thing to fix here, not this.
- */
 
 // Layout + gallery + canvas, extracted composable (see useLayoutEditor). It owns
 // the placement state (modules, layoutAreas, hiddenModules, gallery) and every
@@ -544,17 +513,13 @@ onMounted(() => {
     addBio,
     bioImageRef,
     strip,
-    METRIC_LABELS,
-    metricKeys,
     RANGES,
     CLEARS,
-    STACK_COLORS,
     rangeHours,
     customRange,
     setCustomRange,
     clearCustomRange,
     pollFailing,
-    metric,
     loadingA,
     clearing,
     loadAnalytics,
@@ -565,25 +530,12 @@ onMounted(() => {
     zone,
     activeZone,
     setZone,
-    chart,
-    hovered,
-    hoverAt,
-    clearHover,
-    METRIC_SOURCES,
-    SOURCE_LABELS,
-    referrerRules,
-    addReferrerRule,
-    removeReferrerRule,
-    at,
-    atLabel,
-    setAt,
-    selectAt,
-    filterDim,
-    filterKey,
-    selectDimension,
-    clearDimensionFilter,
-    chips,
-    clearFilters,
+    legacy,
+    legacyOpen,
+    legacyLoading,
+    legacyFailed,
+    loadLegacy,
+    setLegacyOpen,
     pick,
     previewArea,
     previewKey,
