@@ -10,43 +10,13 @@
  */
 
 import type { HourlyHit } from "@lg/db";
-import { DIRECT_REFERRER, UTM_PREFIX, isPairedDimension, pairEntries, sanitizeUtmSource, type PairedDimension } from "@lg/core";
+import { DIRECT_REFERRER, UTM_PREFIX, isPairedDimension, pairEntries, type PairedDimension } from "@lg/core";
 import { BURST_CLASSIFICATION } from "./burst.js";
 import { classifyHit, type Classification } from "./classify.js";
 import { sourceOf } from "./source.js";
+import { hostnameOf, parseUserAgent, referrerHost, taggedSource } from "./normalize.js";
 
-export interface ParsedUA {
-  browser: string;
-  os: string;
-  device: "mobile" | "desktop";
-}
-
-/** Coarse user-agent family. Intentionally low-resolution (no versions). */
-export function parseUserAgent(ua: string): ParsedUA {
-  const s = ua.toLowerCase();
-  const browser = /edg\//.test(s)
-    ? "Edge"
-    : /firefox|fxios/.test(s)
-      ? "Firefox"
-      : /chrome|crios/.test(s) && !/edg\//.test(s)
-        ? "Chrome"
-        : /safari/.test(s) && !/chrome|crios/.test(s)
-          ? "Safari"
-          : "Other";
-  const os = /windows/.test(s)
-    ? "Windows"
-    : /android/.test(s)
-      ? "Android"
-      : /iphone|ipad|ios/.test(s)
-        ? "iOS"
-        : /mac os x|macintosh/.test(s)
-          ? "macOS"
-          : /linux/.test(s)
-            ? "Linux"
-            : "Other";
-  const device: "mobile" | "desktop" = /mobi|android|iphone|ipad/.test(s) ? "mobile" : "desktop";
-  return { browser, os, device };
-}
+export { parseUserAgent, type ParsedUA } from "./normalize.js";
 
 // Combined log format:
 // IP - - [10/Oct/2026:13:55:36 +0000] "GET /path HTTP/1.1" 200 512 "ref" "ua"
@@ -67,30 +37,6 @@ function logInstant(stamp: string): Date | null {
   const tz = m[7] ? `${m[7].slice(0, 3)}:${m[7].slice(3)}` : "Z"; // +0200 -> +02:00
   const d = new Date(`${m[3]}-${mon}-${m[1]}T${m[4]}:${m[5]}:${m[6]}${tz}`);
   return Number.isNaN(d.getTime()) ? null : d;
-}
-
-/** `utm_source` (or the shorter aliases) from a raw request target. */
-function taggedSource(rawPath: string): string | null {
-  const q = rawPath.indexOf("?");
-  if (q === -1) return null;
-  const params = new URLSearchParams(rawPath.slice(q + 1));
-  for (const key of ["utm_source", "ref", "from", "source"]) {
-    const hit = sanitizeUtmSource(params.get(key));
-    if (hit) return hit;
-  }
-  return null;
-}
-
-const hostnameOf = (host: string): string => host.toLowerCase().replace(/:\d+$/, "");
-
-/** The referring host, or `direct` for no usable referrer (absent, `-`, or unparseable). */
-function referrerHost(ref: string): string {
-  if (!ref || ref === "-") return DIRECT_REFERRER;
-  try {
-    return new URL(ref).hostname || DIRECT_REFERRER;
-  } catch {
-    return DIRECT_REFERRER;
-  }
 }
 
 /**
