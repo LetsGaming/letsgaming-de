@@ -4,7 +4,7 @@ import { createPoller, type VisibilityDoc } from "../../src/composables/poller";
 import { relativeTime } from "../../src/lib/relativeTime";
 import { statsPlacement, type SectionStat } from "../../src/lib/sectionStats";
 import { visitsSummary } from "../../src/lib/dashboardData";
-import type { AnalyticsResponse } from "@lg/core";
+import type { AnalyticsReport } from "@lg/core";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -134,15 +134,25 @@ describe("stats placement", () => {
 });
 
 describe("visitsSummary", () => {
-  const summaryOf = (confirmedVisits: object) =>
-    visitsSummary({ headline: { confirmedVisits } } as unknown as AnalyticsResponse);
+  const reportOf = (humanVisits: object, over: object = {}) =>
+    ({
+      measured: true,
+      range: { hours: 168, previous: { from: "a", to: "b" } },
+      headline: { humanVisits, visitors: { total: 14, previous: null, deltaPct: null, series: [] } },
+      ...over,
+    }) as unknown as AnalyticsReport;
 
-  it("passes the server's total, series and delta through untouched", () => {
-    const s = summaryOf({ total: 6, previous: 4, deltaPct: 50, series: [5, 1], measured: true, previousMeasured: true });
-    expect(s).toEqual({ total: 6, previous: 4, series: [5, 1], deltaPct: 50, measured: true });
+  it("passes the report's total, series and delta through untouched", () => {
+    const s = visitsSummary(reportOf({ total: 6, previous: 4, deltaPct: 50, series: [5, 1] }));
+    expect(s).toMatchObject({ total: 6, previous: 4, series: [5, 1], deltaPct: 50, measured: true });
   });
-  it("keeps an unmeasured window distinguishable from zero visits", () => {
-    const s = summaryOf({ total: 0, previous: null, deltaPct: null, series: [0, 0], measured: false, previousMeasured: false });
+  it("divides visitors over the days of the window", () => {
+    expect(visitsSummary(reportOf({ total: 6, previous: null, deltaPct: null, series: [] })).visitorsPerDay).toBe("2.0");
+  });
+  it("keeps an unmeasured window distinguishable from zero visits and drops a missing comparison", () => {
+    const s = visitsSummary(
+      reportOf({ total: 0, previous: null, deltaPct: 10, series: [0, 0] }, { measured: false, range: { hours: 168, previous: null } }),
+    );
     expect(s.measured).toBe(false);
     expect(s.deltaPct).toBeNull();
   });

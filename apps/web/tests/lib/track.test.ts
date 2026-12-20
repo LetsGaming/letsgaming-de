@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TrackEvent } from "@lg/core";
+import { RETIRED_ENGAGEMENT_DIMENSIONS, type TrackEvent } from "@lg/core";
 
 vi.mock("../../src/lib/api", () => ({
   apiBase: "http://api.test",
@@ -97,26 +97,36 @@ describe("module observation", () => {
       <section class="module-section" id="featured"></section>
       <section class="elsewhere" id="stray"></section>`;
     const { initTracking } = await load();
-    initTracking("home", "dark");
+    initTracking("home");
     expect(observed.sort()).toEqual(["featured", "hero"]);
     show("hero");
     expect((await batches()).flat()).toContainEqual({ d: "module", k: "hero" });
   });
+
+  it("reports a section once, however often it comes into view", async () => {
+    const { initTracking } = await load();
+    initTracking("home");
+    show("hero");
+    show("hero", 0);
+    show("hero");
+    const seen = (await batches()).flat().filter((e) => e.d === "module");
+    expect(seen).toEqual([{ d: "module", k: "hero" }]);
+  });
 });
 
 describe("visit confirmation", () => {
-  it("a bare load sends tab, viewport and theme but no visit", async () => {
+  it("a bare load sends tab and viewport but no visit", async () => {
     const { initTracking } = await load();
-    initTracking("home", "dark");
+    initTracking("home");
     vi.advanceTimersByTime(4_000);
     const d = await dims();
-    expect(d).toEqual(expect.arrayContaining(["tab", "viewport", "theme"]));
+    expect(d).toEqual(expect.arrayContaining(["tab", "viewport"]));
     expect(d).not.toContain("visit");
   });
 
   it("sends visit once, at the first trigger", async () => {
     const { initTracking, trackClick } = await load();
-    initTracking("home", "dark");
+    initTracking("home");
     trackClick("nav");
     trackClick("nav");
     show("hero");
@@ -127,17 +137,16 @@ describe("visit confirmation", () => {
 
   it("confirms on the first module seen", async () => {
     const { initTracking } = await load();
-    initTracking("home", "dark");
+    initTracking("home");
     show("hero");
     const events = (await batches()).flat();
     expect(events).toContainEqual({ d: "visit", k: "section" });
     expect(events).toContainEqual({ d: "module", k: "hero" });
-    expect(events).toContainEqual({ d: "module_entry", k: "hero" });
   });
 
   it("counts dwell only while the tab is visible", async () => {
     const { initTracking } = await load();
-    initTracking("home", "dark");
+    initTracking("home");
     vi.advanceTimersByTime(3_000);
     setVisibility("hidden");
     vi.advanceTimersByTime(60_000);
@@ -149,64 +158,112 @@ describe("visit confirmation", () => {
   });
 });
 
+describe("what is no longer sent", () => {
+  it("never sends the counters the server measures itself", async () => {
+    const { initTracking, trackSwitch, trackClick } = await load();
+    initTracking("home");
+    show("hero");
+    show("now");
+    trackClick("nav");
+    trackSwitch("code");
+    window.dispatchEvent(new Event("pagehide"));
+    const sentDims = new Set(await dims());
+    for (const retired of RETIRED_ENGAGEMENT_DIMENSIONS) expect(sentDims.has(retired), retired).toBe(false);
+    expect([...sentDims].sort()).toEqual(["click", "dwell", "module", "tab", "viewport", "visit"]);
+  });
+});
+
 describe("automation", () => {
   const setWebdriver = (v: boolean) =>
     Object.defineProperty(navigator, "webdriver", { configurable: true, get: () => v });
 
   afterEach(() => setWebdriver(false));
 
-  it("sends nothing when navigator.webdriver is true", async () => {
+  it("an automated browser says so once and sends nothing else", async () => {
     setWebdriver(true);
-    const { initTracking, analyticsAllowed } = await load();
+    const { initTracking, analyticsAllowed, trackClick } = await load();
     expect(analyticsAllowed()).toBe(false);
-    initTracking("home", "dark");
+    initTracking("home");
+    trackClick("nav");
+    show("hero");
     vi.advanceTimersByTime(10_000);
-    expect(await batches()).toEqual([]);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(await batches()).toEqual([[{ d: "automation", k: "webdriver" }]]);
   });
 
   it("still tracks when webdriver is false", async () => {
     setWebdriver(false);
     const { initTracking } = await load();
-    initTracking("home", "dark");
+    initTracking("home");
     expect(await dims()).toContain("tab");
   });
 });
 
-describe("modules", () => {
-  it("emits dwell and flow when focus moves", async () => {
+describe("objection and the site switch", () => {
+  const clearCookie = () => {
+    document.cookie = "lg_optout=1; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/";
+  };
+  beforeEach(() => {
+    clearCookie();
+    localStorage.clear();
+  });
+  afterEach(clearCookie);
+
+  it("sends nothing when the script is switched off for the site", async () => {
+    const { initTracking, trackClick } = await load();
+    initTracking("home", false);
+    trackClick("nav");
+    vi.advanceTimersByTime(10_000);
+    expect(await batches()).toEqual([]);
+  });
+
+  it("opting out sets the cookie the server reads and stops sending", async () => {
+    const { initTracking, setOptedOut, isOptedOut, trackClick } = await load();
+    initTracking("home");
+    await batches();
+    sent = [];
+    pending = [];
+    setOptedOut(true);
+    expect(document.cookie).toContain("lg_optout=1");
+    expect(isOptedOut()).toBe(true);
+    trackClick("nav");
+    vi.advanceTimersByTime(10_000);
+    expect(await batches()).toEqual([]);
+    setOptedOut(false);
+    expect(document.cookie).not.toContain("lg_optout=1");
+    expect(await dims()).toContain("tab");
+  });
+
+  it("an opt-out stored before the cookie existed becomes the cookie", async () => {
+    localStorage.setItem("lg-analytics-optout", "1");
     const { initTracking } = await load();
-    initTracking("home", "dark");
-    show("hero");
-    vi.advanceTimersByTime(6_000);
-    show("hero", 0);
-    show("now");
-    setVisibility("hidden");
-    const events = (await batches()).flat();
-    expect(events).toContainEqual({ d: "module_dwell", k: "hero|5-15s" });
-    expect(events).toContainEqual({ d: "module_flow", k: "hero>now" });
+    initTracking("home");
+    vi.advanceTimersByTime(10_000);
+    expect(await batches()).toEqual([]);
+    expect(document.cookie).toContain("lg_optout=1");
+    expect(localStorage.getItem("lg-analytics-optout")).toBeNull();
+  });
+
+  it("an automated browser stays silent too when the visitor objects", async () => {
+    Object.defineProperty(navigator, "webdriver", { configurable: true, get: () => true });
+    document.cookie = "lg_optout=1; Path=/";
+    const { initTracking } = await load();
+    initTracking("home");
+    expect(await batches()).toEqual([]);
+    Object.defineProperty(navigator, "webdriver", { configurable: true, get: () => false });
   });
 });
 
 describe("pagehide", () => {
-  it("keeps the closing events at the front of a long queue", async () => {
+  it("puts the closing dwell at the front of a long queue", async () => {
     const { initTracking, trackClick } = await load();
-    initTracking("home", "dark");
+    initTracking("home");
     show("hero");
     sent = [];
     for (let i = 0; i < 100; i++) trackClick("nav");
     window.dispatchEvent(new Event("pagehide"));
     const last = (await batches()).at(-1) ?? [];
     expect(last.length).toBeGreaterThan(80);
-    const head = last.slice(0, 80).map((e) => e.d);
-    expect(head).toEqual(
-      expect.arrayContaining([
-        "session_tabs",
-        "session_dwell",
-        "session_modules",
-        "exit",
-        "module_exit",
-        "dwell",
-      ]),
-    );
+    expect(last[0]?.d).toBe("dwell");
   });
 });

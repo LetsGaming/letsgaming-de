@@ -20,7 +20,7 @@ const EDIT_FETCH = RECENT_EDITS * 10;
 const DEFAULT_SECTION_HOURS = 168;
 const MAX_SECTION_HOURS = 8760;
 
-/** The analytics-ingest row is read from `analytics_state`, not `sync_status`. */
+/** The visit-measurement row is derived from the env and the store, not `sync_status`. */
 const ANALYTICS_JOB = "analytics";
 
 /** Human labels for `site_content_revisions.reason` (a column or table name, or `restore:<id>`). */
@@ -150,20 +150,20 @@ export function registerCmsStatusRoutes(
     out.push(entry("game-metadata", "Game metadata (RAWG)", "job", { configured: Boolean(env.rawg) }));
     out.push(entry("game-images", "Game images", "job", { configured: true }));
 
-    const ingest = env.accessLog ? store.analytics.getIngestStatus(env.accessLog) : {};
-    const lastSuccessAt = ingest.lastSuccessAt ?? null;
+    // Visits are measured when the web app can report page requests (the shared
+    // key is set); "ok" once the first visit has been classified.
     out.push({
       id: ANALYTICS_JOB,
-      label: "Analytics ingest",
+      label: "Visit measurement",
       kind: "analytics",
-      configured: Boolean(env.accessLog),
+      configured: Boolean(env.analyticsIngestKey),
       mock: false,
       schedule: null,
       canSync: false,
-      state: ingest.lastError ? "error" : lastSuccessAt ? "ok" : "never",
-      lastSuccessAt,
+      state: store.analytics.visitModelSince() ? "ok" : "never",
+      lastSuccessAt: null,
       lastErrorAt: null,
-      lastError: ingest.lastError ?? null,
+      lastError: null,
     });
     return out;
   };

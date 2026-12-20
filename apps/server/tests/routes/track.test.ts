@@ -20,7 +20,8 @@ test("records valid engagement events and drops invalid ones", async () => {
     payload: JSON.stringify({
       events: [
         { d: "tab", k: "code" }, // valid
-        { d: "transition", k: "home>code" }, // valid
+        { d: "scroll", k: "code|50" }, // valid
+        { d: "transition", k: "home>code" }, // dropped (retired)
         { d: "dwell", k: "code|30-60s" }, // valid
         { d: "click", k: "contact-cta" }, // valid
         { d: "tab", k: "not-a-section" }, // dropped (unknown section)
@@ -35,7 +36,8 @@ test("records valid engagement events and drops invalid ones", async () => {
   assert.equal(tab.length, 1);
   assert.equal(tab[0]?.key, "code");
   assert.equal(tab[0]?.count, 1);
-  assert.equal(store.analytics.topHourly("transition", "0000", "9999")[0]?.key, "home>code");
+  assert.equal(store.analytics.topHourly("scroll", "0000", "9999")[0]?.key, "code|50");
+  assert.equal(store.analytics.topHourly("transition", "0000", "9999").length, 0);
   assert.equal(store.analytics.topHourly("click", "0000", "9999").length, 1);
   await app.close();
 });
@@ -115,6 +117,7 @@ test("records module and visit dimensions, drops unknown module ids", async () =
   const res = await postEvents(app, [
     { d: "visit", k: "scroll" },
     { d: "module", k: first.id },
+    { d: "module", k: second.id },
     { d: "module_entry", k: first.id },
     { d: "module_dwell", k: `${first.id}|5-15s` },
     { d: "module_flow", k: `${first.id}>${second.id}` },
@@ -124,10 +127,12 @@ test("records module and visit dimensions, drops unknown module ids", async () =
     { d: "visit", k: "bogus" },
   ]);
   assert.equal(res.statusCode, 204);
-  for (const d of ["visit", "module", "module_entry", "module_dwell", "module_flow", "module_exit", "session_modules"] as const) {
-    assert.equal(store.analytics.topHourly(d, "0000", "9999").length, 1, d);
+  assert.equal(store.analytics.topHourly("visit", "0000", "9999").length, 1);
+  assert.equal(store.analytics.topHourly("module", "0000", "9999").length, 2);
+  assert.ok(store.analytics.topHourly("module", "0000", "9999").every((r) => r.key !== "no-such-module"));
+  for (const d of ["module_entry", "module_dwell", "module_flow", "module_exit", "session_modules"] as const) {
+    assert.equal(store.analytics.topHourly(d, "0000", "9999").length, 0, d);
   }
-  assert.equal(store.analytics.topHourly("module", "0000", "9999")[0]?.key, first.id);
   await app.close();
 });
 

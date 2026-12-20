@@ -55,7 +55,7 @@ token for real data. The CMS lives at `/admin`.
 | `pnpm dev` | Run server + web (SSR) in parallel |
 | `pnpm dev:server` / `pnpm dev:web` | Run one |
 | `pnpm sync` | Run every source once (fetch, normalize, persist) and exit |
-| `pnpm analytics <access.log> [host]` | Ingest new log lines into anonymous aggregates |
+| `pnpm analytics:rollup` | Recompute the analytics rollups from the hourly counters |
 | `pnpm lint:nav` | Fail if the nav breaks an information-architecture gate |
 | `pnpm typecheck` | Typecheck every package (incl. `vue-tsc`) |
 | `pnpm test` | Unit and integration tests |
@@ -76,8 +76,9 @@ won't hand you directly (all-time totals, long-range trends).
 ## Privacy
 
 - Contact relays to email and stores nothing (honeypot + rate limit).
-- Analytics is anonymous aggregate counting: the IP is dropped at parse time,
-  and a cookieless beacon carries already-bucketed engagement. No cookies, no
+- Analytics counts visits and stores only coarse counters. The address is
+  processed in memory to group a visit and is never stored. A small script
+  reports already-bucketed engagement. No tracking cookies, no stored
   identifiers.
 - Fonts are self-hosted, so no third-party request.
 - A static Datenschutzerklärung ships at `/datenschutz`. No Impressum, by

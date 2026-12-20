@@ -37,7 +37,7 @@ time. It's recorded as [ADR-0005](./adr/0005-source-contract.md).
 | `@lg/core` | Contracts and pure logic, no runtime deps: `Localized` and locale helpers, the `NavNode` tree plus the nav lint, the content model, the `Source` contract and normalized source shapes, the engagement/guestbook/presence/asset types, the render-ready `SiteView`, and `resolveSiteView()`. |
 | `@lg/db` | The SQLite store on `node:sqlite`: migrations plus repositories (content, source, IA, analytics, assets, guestbook, observed sessions, music, and the RAWG game-metadata cache) and the idempotent seed. The snapshot archive lives here. |
 | `@lg/sources` | Pluggable source adapters, each real plus a deterministic mock: `github` (GraphQL) and `wakapi` (self-hosted WakaTime), and the registry that selects them by config. Also the RAWG adapter for game metadata (not a `Source`, a by-name lookup) and the parked Steam client. |
-| `@lg/server` | Fastify: the read API, the CMS API and auth, contact, guestbook, presence, the engagement beacon, asset serving, the analytics dashboard, the in-process sync worker, and the in-process access-log ingest. |
+| `@lg/server` | Fastify: the read API, the CMS API and auth, contact, guestbook, presence, the page-request intake and the engagement script endpoint, in-memory visit grouping, asset serving, the analytics dashboard, and the in-process sync worker. |
 | `@lg/web` | Nuxt 3 SSR: the public site, the `/admin` CMS, the on-site `/docs` renderer, and `/md/<slug>` pages for Markdown assets. |
 
 ## From boot to a rendered page
@@ -57,8 +57,10 @@ The server is one process (`apps/server/src/index.ts`). On start:
    minutes. Each run is fetch, normalize, persist (append a
    snapshot, upsert "current"). A maintenance pass rolls old hourly analytics
    into daily rows.
-5. If an access log is configured, an ingest runs once at boot and then every 5
-   minutes, incremental and idempotent.
+5. If `ANALYTICS_INGEST_KEY` is set, the visit assembler accepts page requests
+   from the web app (`POST /internal/hit`) and loads the published crawler address
+   ranges at boot and once a day. Open visits are held in memory and written as
+   counters when they close.
 
 On a request to `GET /api/site`, `resolveSiteView()` reads the current content,
 source data, and nav from the store and returns fully resolved JSON: strings
@@ -102,7 +104,9 @@ are in [reference/http-api](./reference/http-api.md).
 
 - Public read: `GET /api/site`, `GET /health`.
 - Public write, stores nothing personal: `POST /api/contact`,
-  `POST /api/guestbook`, `POST /api/pulse` (the engagement beacon).
+  `POST /api/guestbook`, `POST /api/pulse` (the in-page script's events).
+- Internal, shared key: `POST /internal/hit` (the web app reports each answered
+  page request).
 - Public presence: `GET /api/presence` (the server filters Lanyard, never the
   browser).
 - Public assets: `GET /assets/:id`, `GET /assets/:id/:variant`,

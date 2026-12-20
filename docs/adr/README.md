@@ -19,17 +19,19 @@ deleted.
 | [0010](./0010-multi-source.md) | More than one data source | Accepted |
 | [0011](./0011-asset-library.md) | An asset library (a bounded DAM) | Accepted |
 | [0012](./0012-engagement-analytics.md) | Cookieless engagement analytics | Accepted |
-| [0013](./0013-in-process-log-ingest.md) | In-process access-log ingest | Accepted |
+| [0013](./0013-in-process-log-ingest.md) | In-process access-log ingest | Superseded by 0019 |
 | [0014](./0014-guestbook-presence.md) | Guestbook and presence widget | Accepted |
 | [0015](./0015-nuxt-migration.md) | Nuxt 3 for the web app | Accepted (supersedes 0003) |
 | [0016](./0016-analytics-timezone.md) | Analytics stored in UTC, grouped in the reader's zone | Accepted (extends 0012) |
 | [0017](./0017-seo-metadata.md) | SEO metadata is derived, not hand-written per page | Accepted |
-| [0018](./0018-visit-model.md) | A visit model built from aggregate reconciliation | Accepted (extends 0012 and 0016) |
+| [0018](./0018-visit-model.md) | A visit model built from aggregate reconciliation | Partly superseded by 0019 (extends 0012 and 0016) |
+| [0019](./0019-visits-in-memory.md) | Visits are assembled in memory, in the application | Accepted (supersedes 0013, narrows 0007) |
 
 The decisions from 0009 onward record where the project grew past its original
 locked spec: a second and third data source, the asset library, the engagement
-beacon, self-serve log ingest, and the guestbook and presence widget. Each stays
-bounded and points back at the principle it extends.
+beacon, log ingest (later replaced by in-memory visits in 0019), and the
+guestbook and presence widget. Each stays bounded and points back at the
+principle it extends.
 
 0016 and 0017 are the two places where "obvious" turned out to be wrong: a day
 boundary is a wall-clock fact rather than a string prefix, and a `Disallow` line

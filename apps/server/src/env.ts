@@ -43,10 +43,16 @@ export interface ServerEnv {
   smtp?: { host: string; port: number; user?: string; pass?: string; from: string; to: string };
   /** Discord user id for the Lanyard presence widget (public, not a secret). */
   discordUserId?: string;
-  /** Reverse-proxy access log to ingest for traffic analytics (path/referrer/UA). */
-  accessLog?: string;
   /** Own host, so self-referrals are excluded from the referrer list. */
   analyticsOwnHost?: string;
+  /** Shared key the web app presents when it reports page requests. Unset turns visit measurement off. */
+  analyticsIngestKey?: string;
+  /** Production sits behind a CDN: a page request that did not come through it is automation. */
+  analyticsExpectCdn: boolean;
+  /** Idle time that ends a visit, in ms (ANALYTICS_VISIT_IDLE_MS). Unset means the 30 minute default; dev sessions shorten it. */
+  analyticsVisitIdleMs?: number;
+  /** Whether events from the in-page script are accepted (ANALYTICS_SCRIPT, on unless "off"). */
+  analyticsScript: boolean;
   /** Wakapi coding-time tracker (LAN-only). Both parts required to activate. */
   wakapi?: { url: string; key: string };
   /** RAWG API key: resolves game names to cover art + genre for the playtime
@@ -113,9 +119,12 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
     mediaDir: source.MEDIA_DIR ?? "./data/media",
     retainHourlyDays: num(source.RETAIN_HOURLY_DAYS, 90),
     ...(str(source.DISCORD_USER_ID) ? { discordUserId: str(source.DISCORD_USER_ID)! } : {}),
-    ...(str(source.ACCESS_LOG) ? { accessLog: str(source.ACCESS_LOG)! } : {}),
     ...(str(source.PREVIEW_SECRET) ? { previewSecret: str(source.PREVIEW_SECRET)! } : {}),
     ...(str(source.ANALYTICS_OWN_HOST) ? { analyticsOwnHost: str(source.ANALYTICS_OWN_HOST)! } : {}),
+    ...(str(source.ANALYTICS_INGEST_KEY) ? { analyticsIngestKey: str(source.ANALYTICS_INGEST_KEY)! } : {}),
+    analyticsExpectCdn: bool(source.ANALYTICS_EXPECT_CDN),
+    ...(num(source.ANALYTICS_VISIT_IDLE_MS, 0) >= 1000 ? { analyticsVisitIdleMs: num(source.ANALYTICS_VISIT_IDLE_MS, 0) } : {}),
+    analyticsScript: str(source.ANALYTICS_SCRIPT)?.toLowerCase() !== "off",
     ...(str(source.WAKAPI_URL) && str(source.WAKAPI_KEY)
       ? { wakapi: { url: str(source.WAKAPI_URL)!, key: str(source.WAKAPI_KEY)! } }
       : {}),
@@ -152,7 +161,7 @@ export function assertSecureConfig(env: ServerEnv): void {
     throw new Error(
       "SESSION_SECRET must be set to a long, random value when the CMS is enabled " +
         "(a bearer token or GitHub OAuth is configured). Refusing to start with an " +
-        "empty or default cookie-signing secret — it would let anyone forge a CMS session.",
+        "empty or default cookie-signing secret: it would let anyone forge a CMS session.",
     );
   }
 }

@@ -258,22 +258,6 @@ test("the first visit event is found in hourly rows, then in day rollups once pr
   }
 });
 
-test("clearing dimensions also drops their rollups and summary figures", () => {
-  const f = fixture();
-  try {
-    f.store.analytics.recordHourly([...hit("2026-09-10T08", "path", "/", 2), ...hit("2026-09-10T08", "viewport", "desktop", 1)]);
-    f.store.analytics.materialize("day", "2026-09-10");
-    f.store.analytics.clearDimensions(["path"]);
-    f.store.analytics.materialize("day", "2026-09-10");
-    f.store.analytics.advanceRollupState("day", "2026-09-11", "2026-09-11T00:00:00Z");
-    const s = f.store.analytics.summaryByBucket("day", "2026-09-10", "2026-09-10").get("2026-09-10");
-    assert.equal(s?.pageviews, 0);
-    assert.equal(s?.loads, 1);
-  } finally {
-    f.done();
-  }
-});
-
 /** Copy migrations 0001..0020 only, to build a pre-rollup database. */
 function legacyMigrationsDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "lg-legacy-mig-"));
@@ -354,4 +338,16 @@ test("0021 migrates up, down and up again against the real migrations", () => {
     1,
     "the backfill runs again from the surviving daily rows",
   );
+});
+
+test("hasDimension sees hourly rows and day rollups", () => {
+  const store = openStore(":memory:");
+  assert.equal(store.analytics.hasDimension("path"), false);
+  store.analytics.recordHourly([{ bucket: "2026-10-27T09", dimension: "path", key: "/" }]);
+  assert.equal(store.analytics.hasDimension("path"), true);
+  assert.equal(store.analytics.hasDimension("v_class"), false);
+  store.analytics.materialize("day", "2026-10-27");
+  store.analytics.clearHourly("0000", "9999");
+  assert.equal(store.analytics.hasDimension("path"), true, "the day rollup still holds it");
+  store.close();
 });

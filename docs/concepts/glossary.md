@@ -1,8 +1,8 @@
 # Glossary
 
 The words this project uses in a specific way. When a doc says "module" or
-"snapshot" it means the thing defined here. Analytics terms (confirmed visit,
-beacon coverage, traffic class, rollup grain, and so on) are in
+"snapshot" it means the thing defined here. Analytics terms (visit class,
+estimated human traffic, objection, rollup grain, and so on) are in
 [GLOSSARY](../GLOSSARY.md).
 
 | Term | Meaning |
@@ -35,6 +35,6 @@ beacon coverage, traffic class, rollup grain, and so on) are in
 | `asset:<id>` | The reference string a content field stores instead of a file path; resolved to a rendered image at read time. |
 | Gallery | A CMS-curated set of images placed on the site, each referencing a library asset. There can be more than one. |
 | Presence | The "right now" widget fed by Lanyard, filtered server-side to an owner-set category allow-list. |
-| Engagement beacon | The cookieless `POST /api/pulse` endpoint that receives already-bucketed, anonymous interaction events. |
-| Traffic analytics | The log-derived, IP-free counts of paths, referrers, and coarse UA families. |
+| Engagement script | The in-page script that reports only what a server cannot see (scroll depth, visible time, sections seen, named clicks) to the cookieless `POST /api/pulse` endpoint, as already-bucketed, anonymous events. |
+| Visit analytics | Visits grouped in server memory from the page requests the web app reports, classified by confidence and stored only as coarse counters. No address is stored. |
 | Rollup | The maintenance pass that bundles old hourly analytics into daily rows and prunes them, keeping storage flat. |

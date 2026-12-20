@@ -1,5 +1,67 @@
 # Changelog
 
+## Unreleased
+
+Analytics now counts human visits instead of requests, and says how sure it is. The
+dashboard, the privacy page and the way traffic is collected all changed.
+
+### Visits, not requests
+
+- **Human visits instead of page views.** The web app reports each answered page
+  request to the API server, which groups requests into visits in memory. A visit
+  closes after 30 minutes without a request. The access log is no longer read.
+- **Five confidence classes.** Every visit is high confidence, likely human, unknown,
+  likely automated or automated, with the rule ids that put it there. Estimated
+  human traffic is the first two. Unknown is shown on its own. A crawler that names
+  itself is checked against the operator's published address ranges (Google, Bing,
+  OpenAI) and marked verified, declared or likely.
+- **A new dashboard.** Headline tiles (human visits, estimated visitors, pages per
+  visit, engaged share), a stacked chart by class, who is visiting and why, sources,
+  pages with entries, exits and next pages, journeys, goals (contact, guestbook, wave,
+  outbound), devices, a weekday and hour heatmap, and short insights.
+- **A legacy view.** Counts from before the first classified visit stay, as requests
+  under the old definitions. They are never added to the new figures, and a
+  comparison that would cross the cutover is left out.
+
+### Privacy
+
+- **The visitor's address is processed in memory only**, for the length of a visit,
+  and is never stored. The grouping key is an HMAC under a random salt that changes
+  every Berlin day and at every restart. The API server's request log no longer
+  holds client addresses.
+- **The opt-out is a cookie** (`lg_optout`, fixed value, no identifier), set only by
+  the Settings toggle. Do Not Track and Global Privacy Control are honoured on the
+  request itself: such a request is never grouped and is counted in one anonymous
+  total.
+- **The in-page script sends less.** It reports only what a server cannot see:
+  presence, scroll depth, visible time, sections seen, named clicks and the viewport
+  class. `ANALYTICS_SCRIPT=off` turns it off.
+- **The privacy page is rewritten** to match, and ADR 0019 records the decision.
+
+### Breaking and operational changes
+
+- **New environment keys:** `ANALYTICS_INGEST_KEY` (shared key; unset turns visit
+  measurement off), `ANALYTICS_EXPECT_CDN` (marks page requests that did not come
+  through Cloudflare as automation; keep it off when the proxy replaces its peer
+  address with the CDN's client header, for example nginx `real_ip`) and
+  `ANALYTICS_SCRIPT`. The web service now needs `ANALYTICS_INGEST_KEY` too.
+- **The reverse proxy must pass `X-Forwarded-For` with its peer appended.** Deny
+  `/internal` on the public host: `POST /internal/hit` is only for the web container.
+- **Removed:** `ACCESS_LOG`, `ACCESS_LOG_DIR` and the `/logs` mount,
+  `scripts/ingest-analytics.sh` and its cron entry, and the commands
+  `pnpm analytics`, `pnpm analytics:rebuild` and `pnpm analytics:reclassify`
+  (`pnpm analytics:rollup` stays). The pair counters and cross-filtering are gone.
+  Rebuilding history from a log is no longer possible.
+- **The response of `GET /api/cms/analytics` changed** to the visit report. The old
+  figures are at `GET /api/cms/analytics/legacy`.
+- **Script dimensions retired:** `exit`, `transition`, `session_tabs`,
+  `session_dwell`, `theme`, `module_entry`, `module_dwell`, `module_flow`,
+  `module_exit` and `session_modules`. The server rejects them. Stored history keeps them.
+- **Open visits are counted when they close**, so the dashboard trails real time by up
+  to 30 minutes. A restart ends every open visit.
+- **Review the classification thresholds against real traffic after deploy.** The
+  header rules were written without real traffic to test against.
+
 ## 3.0.0
 
 A rework of how the site looks and reads, with Home rebuilt to carry the page. This

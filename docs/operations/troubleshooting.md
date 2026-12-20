@@ -43,22 +43,23 @@ One of: `DISCORD_USER_ID` isn't set; no presence category is enabled in the CMS
 For the last one, join the Lanyard Discord once (`discord.gg/lanyard`) so your
 presence becomes available.
 
-## Traffic analytics stay empty
+## No visits are counted
 
-Engagement stats and traffic stats are separate; if engagement works and traffic
-doesn't, it's the log ingest. First check the server can see the log:
+Visit measurement is off unless `ANALYTICS_INGEST_KEY` is set. Check that it is in
+`.env`, that both containers got it (`docker compose up -d` recreates them, a
+restart won't re-read env), and that the web container can reach `API_URL`. The
+server logs a warning at boot when the key is missing. A visit is counted when it
+closes, up to 30 minutes after the last request, so a fresh test visit does not
+show at once. The full checklist is in
+[operations/analytics](./analytics.md#if-no-visits-are-counted).
 
-```bash
-docker compose exec server sh -c 'echo "ACCESS_LOG=[$ACCESS_LOG]"; ls -l "$ACCESS_LOG" 2>&1'
-```
+## Every visit is counted as automated
 
-An empty `ACCESS_LOG` means the value isn't reaching the container (set it in
-`.env`, then `docker compose up -d` to recreate, a restart won't re-read env). A
-missing file means `ACCESS_LOG_DIR` isn't mounted or points at the wrong
-directory. Also check the log is nginx combined format, and that if the proxy runs
-on a different box you've synced its log into `ACCESS_LOG_DIR` first (the container
-can't read another host's filesystem). See
-[operations/analytics-ingestion](./analytics-ingestion.md).
+With `ANALYTICS_EXPECT_CDN=true`, a page request that did not come through
+Cloudflare counts as automation. If the reverse proxy replaces its peer address
+with the CDN's client header (nginx `real_ip`), every request looks direct. Set
+`ANALYTICS_EXPECT_CDN=false`, or stop the proxy from rewriting the peer. See
+[operations/analytics](./analytics.md#what-the-reverse-proxy-must-do).
 
 ## A startup warning about node:sqlite being experimental
 

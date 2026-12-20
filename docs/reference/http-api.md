@@ -50,18 +50,36 @@ never public until approved in the CMS, so no id comes back.
 Same honeypot behaviour. Rate limit is 3 per 10 minutes per IP. Success is
 `{ "ok": true, "pending": true }`.
 
-`POST /api/pulse` is the cookieless engagement beacon. The site sends it via
+`POST /api/pulse` is the in-page script's endpoint. The site sends it via
 `navigator.sendBeacon`, so the body arrives as `text/plain` (to avoid a CORS
 preflight) or JSON:
 
 ```json
-{ "events": [ { "d": "tab", "k": "work" }, { "d": "dwell", "k": "home:30s" } ] }
+{ "events": [ { "d": "tab", "k": "work" }, { "d": "dwell", "k": "home|15-30s" } ] }
 ```
 
 Each event is validated against the shared vocabulary and the live nav; invalid
-events are dropped. Rate limit is 300 per 10 minutes per IP. Returns `204` with no
-body (`sendBeacon` ignores the response), `400` on an unparseable body. See
+events, and the dimensions the script no longer sends, are dropped. The server
+attaches the valid events to the open visit of the same client, in memory. Rate
+limit is 300 per 10 minutes per IP. Returns `204` with no body (`sendBeacon`
+ignores the response), also when `ANALYTICS_SCRIPT=off` or the request carries
+Do Not Track, Global Privacy Control or the opt-out cookie (nothing is recorded
+then). `400` on an unparseable body. See
 [concepts/analytics-and-privacy](../concepts/analytics-and-privacy.md).
+
+## Internal
+
+`POST /internal/hit` is called by the web app once for each page request it
+answered. It is not for browsers and is only registered when
+`ANALYTICS_INGEST_KEY` is set. The caller sends the key in the `x-lg-ingest-key`
+header. The body is JSON: the request `method`, `path` (query included), `status`,
+`ua`, `referrer`, the connection `peer`, the `forwardedFor` and `cfConnectingIp`
+headers as received, the fetch metadata (`fetchMode`, `fetchDest`), and the flags
+`prefetch`, `acceptLanguage`, `objection` and `soft`. The server resolves the client
+address from the hop that cannot be forged, groups requests in memory, and neither
+stores nor logs the address. Returns `204`, `400` for a malformed record, `401` for a
+wrong or missing key. Deny `/internal` on the public proxy host; see
+[operations/analytics](../operations/analytics.md).
 
 ## Presence
 
@@ -174,9 +192,12 @@ Guestbook moderation:
 
 Analytics:
 
-`GET /api/cms/analytics?hours=720&tz=Europe/Berlin` returns anonymous aggregates
-over the window (default 720 hours; the response uses hourly buckets at or under
-72 hours, daily above).
+`GET /api/cms/analytics?hours=720&tz=Europe/Berlin` returns the visit report
+(`AnalyticsReport` in `packages/core/src/analytics-report.ts`): anonymous
+aggregates over the window. Default 720 hours, at most 9,600. The response uses
+hourly buckets at or under 72 hours, daily above. Instead of `hours`, a custom span
+takes `from` and `to` (both `YYYY-MM-DD`, both required together, at most 400
+days).
 
 `tz` is an IANA zone, defaulting to the owner's (`Europe/Berlin`); anything
 unrecognised falls back rather than erroring. It decides **where a day starts**,
@@ -191,80 +212,59 @@ which can be up to 23 hours more than 168.
 
 ```jsonc
 {
-  "range": {
-    "from": "2026-07-11",        // a local day when unit is "day"; an hour bucket when "hour"
-    "to": "2026-07-17",
-    "hours": 720,
-    "unit": "day",
-    "timeZone": "Europe/Berlin", // the zone the buckets are expressed in
-    "previous": { "from": "2026-06-11", "to": "2026-07-10" }, // the comparison window; null for a single selected bucket
-    "approximateZone": false     // true: day columns rebuilt from hourly rows (zone is not Europe/Berlin)
-  },
-  "paths": [ { "key": "/", "count": 12 }, ... ],
-  "referrers": [ ... ], "browsers": [ ... ], "os": [ ... ], "devices": [ ... ],
-  "bots": [ ... ],          // self-identifying crawlers
-  "probes": [ ... ],        // scanners, identified by what they asked for
-  "referrerRules": [ { "match": "steamcommunity.com", "label": "Steam" } ],
-  "chart": { "unit": "day", "pageviews": [...], "sections": [...], "clicks": [...], "visitLength": [...], "bots": [...], "probes": [...] },
-  // Totals over the window immediately before this one, for a "vs previous
-  // period" reading. OMITTED (not zeroed) when that window predates any data,
-  // so a fresh install shows "nothing to compare" rather than −100%.
-  "previous": { "pageviews": 0, "sections": 0, "clicks": 0, "visitLength": 0, "bots": 0 },
-  "engagement": { "tabs": [...], "exits": [...], "transitions": [...], "dwell": [...], "scroll": [...], "clicks": [...], "projects": [...], "viewport": [...], "theme": [...] },
-
-  // The visit-model blocks (see below)
-  "visits": { "total": 0, "previous": 0, "source": "script", "measured": true },
-  "completedVisits": { "total": 0, "previous": 0, "source": "script" },
-  "pageviews": { "total": 0, "previous": 0, "source": "log" },
-  "headline": { "pageviews": { "total": 0, "previous": 0, "deltaPct": null, "series": [], "measured": true, "previousMeasured": true }, ... },
-  "quality": { "funnel": { ... }, "coverage": 0.8, "confirmationRate": 0.5, "confirmationSince": "2026-10-28T09", "measured": true, "partiallyMeasured": false, "exclusions": [ ... ], "approximateHistory": false },
-  "sections": { "loads": 0, "modules": [ ... ], "flow": [ ... ], "sessionModules": [ ... ], "scrollDepth": [ ... ] },
-  "sources": { "total": 0, "rows": [ { "key": "search", "count": 0, "share": null } ] }
+  "range": { "from": "2026-07-11", "to": "2026-07-17", "unit": "day", "timeZone": "Europe/Berlin", "hours": 720,
+             "previous": { "from": "2026-06-11", "to": "2026-07-10" } },  // previous is null when it starts before `since`
+  "since": "2026-12-20T09",  // UTC hour of the first classified visit, or null
+  "measured": true,          // false: the window ends before `since`
+  "partial": false,          // true: the window starts before `since`
+  "headline": { "humanVisits": M, "visitors": M, "pagesPerVisit": M, "engagedShare": M },  // M = { total, previous, deltaPct, series }
+  "chart": { "buckets": [...], "high": [...], "likely": [...], "unknown": [...], "automated": [...], "anomalies": [...] },
+  "traffic": { "visits": { "high": 0, "likely": 0, "unknown": 0, "likely_auto": 0, "auto": 0 }, "requests": [ { "key": "high", "count": 0 } ] },
+  "automated": { "families": [ { "family": "Googlebot", "status": "verified", "count": 0 } ], "reasons": [...] },
+  "evidence": [...],
+  "sources": { "total": 0, "rows": [ { "key": "search", "count": 0, "share": null } ] },
+  "referrers": [...], "referrerRules": [ { "match": "steamcommunity.com", "label": "Steam" } ],
+  "pages": [ { "path": "/", "views": 0, "entries": 0, "exits": 0, "exitRate": null, "next": [...] } ],
+  "flows": [ { "from": "/", "to": "/work", "count": 0 } ],
+  "goals": [ { "goal": "contact", "count": 0, "rate": null, "topSource": null, "topEntry": null } ],
+  "devices": { "device": [...], "browser": [...], "os": [...], "viewport": [...] },
+  "visitLength": [...], "visitPages": [...],
+  "when": [[...]],  // human visits by weekday (0 = Monday) and hour, or null past the hourly retention
+  "script": { "enabled": true, "clicks": [...], "projects": [...], "sections": [...] },
+  "insights": [ { "id": "traffic-change", "text": "..." } ],
+  "legacy": { "hasData": true }
 }
 ```
 
-What the `chart` series actually count, since two of them read like something
-else: `sections` is the `tab` dimension, one row per *section entry*, several per
-visitor, so it totals section views and not visits. `visitLength` is
-`session_dwell`, emitted once per visit when the page unloads, so its total is the
-**completed**-visit count and its keys are dwell buckets.
+How to read it (definitions are in
+[concepts/analytics-and-privacy](../concepts/analytics-and-privacy.md)):
 
-The visit-model blocks, defined in `packages/core/src/visit-model.ts` and
-`api.ts` and explained in
-[concepts/analytics-and-privacy](../concepts/analytics-and-privacy.md):
+- Every figure that describes people counts visits in the `high` or `likely` class
+  and is an estimate. `unknown` is never added to either side. Automated classes
+  are counted apart (`chart.automated`, `traffic.visits`).
+- `headline.<metric>` is `{ total, previous, deltaPct, series }`. The server
+  computes the delta against the equal-length, non-overlapping window before
+  (`range.previous`). `total` is null for a ratio with no denominator, `deltaPct`
+  is null when either side is missing or zero, and `series` has one value per
+  bucket of the range axis. `visitors` is the sum of the daily distinct-visit-key
+  estimates.
+- Counters that describe people exist at day resolution only, so for an hour-unit
+  range the people lists (`pages`, `sources`, `referrers`, `devices`, `goals`) are
+  read over the local days the range touches.
+- `traffic.requests` counts every request by class key, plus `objection` and
+  `no_page`. `automated.reasons` and `evidence` list the rule ids and the evidence
+  behind the classes.
+- `pages[].script` (area views, median active seconds, scroll depth) is present
+  only for pages that are nav areas and have script data.
+- For ranges in a zone other than `Europe/Berlin` the day columns come from the
+  hourly rows, are limited to the hourly retention, and `range.approximateZone` is
+  true.
 
-- `visits.total` is **confirmed visits**: the `visit` event, one per page load that
-  showed real engagement. `visits.measured` is false when the window ends before
-  the first `visit` event was ever recorded; the 0 is then "not measured", not "no
-  visits". `completedVisits` is the older `session_dwell` count (tab closed while
-  the page could still report). `pageviews` is the access-log count. Each figure
-  names its `source` (`script` or `log`), and `previous` is `null` with no
-  comparison window.
-- `headline` has one entry per metric: `pageviews`, `confirmedVisits`, `loads`,
-  `beaconCoverage`, `sectionsPerVisit`, `medianVisitSeconds`, `clicks`, `bots`,
-  `probes`. Each is `{ total, previous, deltaPct, series, measured,
-  previousMeasured }`. The server computes the delta against the equal-length,
-  non-overlapping window before (`range.previous`). `total` is null for a ratio
-  with no denominator, `deltaPct` is null when either side is missing, zero or not
-  measured, and `series` has one value per bucket of the range axis.
-- `quality` is the reconciliation funnel (`requests`, `probes`, `bots`,
-  `unverified`, `loads`, `confirmed`, `completed`), `coverage` (loads per page
-  view), `confirmationRate` (confirmed per load), `confirmationSince` (UTC hour of
-  the first `visit` event, or null), `measured` and `partiallyMeasured`,
-  `exclusions` (classifier rule ids by count) and `approximateHistory` (part of the
-  range comes from legacy UTC-day rows).
-- `sections` is module-level engagement: `loads`, `modules` in page order (`seen`,
-  `seenRate`, `entries`, `exits`, a `dwell` histogram and `medianDwellSeconds`),
-  the top 20 module-to-module `flow` moves, `sessionModules` (visits by modules
-  seen: `1`, `2`, `3`, `4+`) and `scrollDepth` per area.
-- `sources` is page views by referrer category (`search`, `social`, `campaign`,
-  `referral`, `direct`), with each row's `share`.
-- `secondPage` is still returned but deprecated: use `sections.sessionModules` and
-  `headline.sectionsPerVisit`.
-
-For ranges in a zone other than `Europe/Berlin` the day columns come from the
-hourly rows, are limited to the hourly retention, and `range.approximateZone` is
-true.
+`GET /api/cms/analytics/legacy` takes the same range parameters and returns the
+old request-based figures (`LegacyReport`): `until` (the UTC hour where the old
+method ends, or null), a `chart` with `pageviews`, `bots` and `probes` per bucket,
+`totals`, and the top `paths` and `referrers`. These numbers use the old
+definitions and are never added to the report's figures.
 
 `referrers` is grouped by source before it leaves the server: built-in table
 plus the custom rules, which are echoed back in `referrerRules`. Grouping happens
@@ -273,7 +273,7 @@ relabels traffic that arrived before the rule existed.
 
 `POST /api/cms/analytics/clear` with `{ "range": "hour" | "24h" | "3d" | "7d" |
 "all" }` clears that range and returns `{ ok, removed }`. `all` also wipes the
-rolled-up daily stats.
+rows of the old UTC-day table.
 
 ## Auth
 

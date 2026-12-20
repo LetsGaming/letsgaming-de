@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { botFamily, BOT_FAMILY } from "../src/analytics/agent.js";
-import { lineToHits } from "../src/analytics/parse.js";
+import { lineToHits } from "./analytics/log-line.js";
 
 const line = (path: string, ua: string, status = 200) =>
   `192.0.2.1 - - [17/Jul/2026:10:00:00 +0000] "GET ${path} HTTP/1.1" ${status} 512 "-" "${ua}"`;
