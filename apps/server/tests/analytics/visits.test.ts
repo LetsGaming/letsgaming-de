@@ -252,6 +252,7 @@ test("the per-day visitor set is bounded", () => {
   assembler.flush();
   assert.equal(count("v_class", "likely"), 4, "every visit is still counted");
   assert.equal(count("visitors"), 2);
+  assert.equal(count("req", "visitor_cap"), 2, "what was not counted is recorded");
 });
 
 test("sweep closes only idle visits", () => {
