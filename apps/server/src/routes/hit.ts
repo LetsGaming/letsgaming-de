@@ -55,6 +55,7 @@ export function parseHitReport(body: unknown): HitReport | null {
     prefetch: b.prefetch === true,
     acceptLanguage: b.acceptLanguage === true,
     objection: b.objection === true,
+    ...(b.soft === true ? { soft: true } : {}),
   };
 }
 

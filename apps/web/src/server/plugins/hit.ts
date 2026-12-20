@@ -16,9 +16,22 @@ import { hasObjection, type HitReport } from "@lg/core";
 const INGEST_KEY_HEADER = "x-lg-ingest-key";
 const REPORT_TIMEOUT_MS = 2000;
 
+/** The data request a page makes when the visitor moves to another page without a load. */
+const PAGE_DATA = "/api/site";
+
 /** Build output, images and the web app's own data routes are never page views. */
 const NOT_A_PAGE =
   /^\/(_nuxt|__nuxt|_image|_ipx|api)(\/|$)|\.(css|js|mjs|map|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|json|txt|xml)$/i;
+
+/** The path of the page that made a same-origin data request, or null when it was anything else. */
+export function softNavigationPath(fetchSite: string | undefined, referer: string | undefined): string | null {
+  if (fetchSite !== "same-origin" || !referer) return null;
+  try {
+    return new URL(referer).pathname || "/";
+  } catch {
+    return null;
+  }
+}
 
 export default defineNitroPlugin((nitro) => {
   const api = process.env.API_URL?.replace(/\/$/, "");
@@ -26,10 +39,18 @@ export default defineNitroPlugin((nitro) => {
   if (!api || !key) return;
 
   nitro.hooks.hook("afterResponse", (event) => {
-    const path = event.path || "/";
-    if (NOT_A_PAGE.test(path.split("?")[0] ?? "/")) return;
-
     const header = (name: string): string | undefined => getRequestHeader(event, name);
+    let path = event.path || "/";
+    let soft = false;
+    if ((path.split("?")[0] ?? "/") === PAGE_DATA) {
+      // Sent from inside an open page: the page that asked is the one being shown.
+      const from = softNavigationPath(header("sec-fetch-site"), header("referer"));
+      if (!from) return;
+      path = from;
+      soft = true;
+    } else if (NOT_A_PAGE.test(path.split("?")[0] ?? "/")) {
+      return;
+    }
     const peer = event.node.req.socket.remoteAddress;
     if (!peer) return;
     const forwardedFor = header("x-forwarded-for");
@@ -51,6 +72,7 @@ export default defineNitroPlugin((nitro) => {
       prefetch: /prefetch|prerender/i.test(header("sec-purpose") ?? header("purpose") ?? ""),
       acceptLanguage: Boolean(header("accept-language")),
       objection: hasObjection(header),
+      ...(soft ? { soft: true } : {}),
     };
 
     void fetch(`${api}/internal/hit`, {

@@ -229,6 +229,12 @@ export interface HitRecord {
   acceptLanguage: boolean;
   /** DNT: 1, Sec-GPC: 1 or the opt-out cookie. */
   objection: boolean;
+  /**
+   * A move to another page without a page load: the site fetched the next page's
+   * data from inside an open page. `path` is the page that asked. It can extend a
+   * visit and never starts one.
+   */
+  soft?: boolean;
 }
 
 /**

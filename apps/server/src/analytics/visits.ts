@@ -15,6 +15,7 @@
 
 import { createHmac, randomBytes } from "node:crypto";
 import {
+  AREA,
   HOUR_GRAIN_VISIT_DIMENSIONS,
   MAX_OPEN_VISITS,
   MAX_VISIT_PAGES,
@@ -68,6 +69,8 @@ export interface VisitAssemblerOptions {
   expectCdn?: boolean;
   /** True or false when the operator of a declared crawler publishes its addresses, null when not. */
   verify?: (ua: string, ip: string) => boolean | null;
+  /** The area id served at `/` (the first nav entry). Defaults to the launch home area. */
+  homeArea?: () => string;
   now?: () => number;
 }
 
@@ -227,6 +230,19 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
     return visit;
   };
 
+  /**
+   * A move inside an open page, reported by the site's data request or by the
+   * script. Both report the same move, and the first page is already there from
+   * its page load, so a page equal to the last one is not a new page.
+   */
+  const addMove = (visit: OpenVisit, page: string): void => {
+    if (visit.pageCount === 0 || visit.pages[visit.pages.length - 1] === page) return;
+    visit.last = now();
+    visit.pageCount++;
+    if (visit.pages.length < MAX_VISIT_PAGES) visit.pages.push(page);
+  };
+  const homeArea = (): string => options.homeArea?.() ?? AREA.home;
+
   return {
     get openCount() {
       return open.size;
@@ -234,6 +250,12 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
 
     hit(record) {
       rotate();
+      if (record.soft) {
+        if (record.objection) return;
+        const visit = live(keyOf(record.ip, record.ua));
+        if (visit) addMove(visit, pathKey(pathOf(record.path)));
+        return;
+      }
       const signal = signalOf(record, {
         ...(options.ownHost ? { ownHost: options.ownHost } : {}),
         expectCdn: options.expectCdn === true,
@@ -295,7 +317,8 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
       visit.last = now();
       visit.scriptRan = true;
       for (const e of events) {
-        if (e.dimension === "visit") visit.interacted = true;
+        if (e.dimension === "tab") addMove(visit, e.key === homeArea() ? "/" : pathKey(`/${e.key}`));
+        else if (e.dimension === "visit") visit.interacted = true;
         else if (e.dimension === "automation") visit.reasons.add(HEADER_RULE.webdriver);
         else if (e.dimension === "click" && OUTBOUND_CLICKS.has(e.key)) visit.goals.add("outbound");
       }
