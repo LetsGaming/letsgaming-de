@@ -2249,7 +2249,7 @@ components:
       description: |
         The analytics dashboard's data (`AnalyticsReport` in `@lg/core`). Visit classes are
         `high` and `likely` (estimated human), `unknown`, `likely_auto` and `auto`.
-      required: [range, since, measured, partial, headline, chart, traffic, automated, evidence, sources, referrers, pages, flows, goals, devices, visitLength, visitPages, when, script, insights, legacy]
+      required: [range, since, measured, partial, headline, chart, traffic, automated, evidence, sources, referrers, referrerRules, pages, flows, goals, devices, visitLength, visitPages, when, script, insights, legacy]
       properties:
         range: { $ref: "#/components/schemas/ReportRange" }
         since: { type: [string, "null"], description: UTC hour bucket of the first classified visit. Null when nothing was measured yet. }
@@ -2318,6 +2318,15 @@ components:
                   count: { type: integer }
                   share: { type: [number, "null"] }
         referrers: { type: array, items: { $ref: "#/components/schemas/AnalyticsRow" }, description: Referring sites grouped by the referrer rules, human visits only. At most 20. }
+        referrerRules:
+          type: array
+          description: The owner's custom rules that name a referring host, as stored.
+          items:
+            type: object
+            required: [match, label]
+            properties:
+              match: { type: string, description: Host or host suffix. }
+              label: { type: string, description: The name shown for it. }
         pages:
           type: array
           description: At most 50 pages by views.
