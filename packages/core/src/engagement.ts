@@ -309,10 +309,16 @@ export const METRIC_SOURCES = {
   probes: "log",
 } as const;
 
+/**
+ * What an automated browser sends instead of events: one signal that it is one.
+ * It is evidence for the server's classifier and is never stored as a counter.
+ */
+export const AUTOMATION_SIGNAL = { d: "automation", k: "webdriver" } as const;
+
 /** One event as it travels from browser to server. Intentionally tiny. */
 export interface TrackEvent {
   /** dimension */
-  d: EngagementDimension;
+  d: EngagementDimension | typeof AUTOMATION_SIGNAL.d;
   /** key (already coarsened/bucketed by the client) */
   k: string;
 }
@@ -360,9 +366,10 @@ export function validateTrackEvent(
 ): { dimension: EngagementDimension; key: string } | null {
   const { d, k } = event;
   if (typeof k !== "string" || k.length === 0 || k.length > 64) return null;
-  if (RETIRED_ENGAGEMENT_DIMENSIONS.includes(d)) return null;
+  if (d === AUTOMATION_SIGNAL.d || RETIRED_ENGAGEMENT_DIMENSIONS.includes(d)) return null;
 
   const ok = (cond: boolean) => (cond ? { dimension: d, key: k } : null);
+  // Past the guard above, `d` can only be a stored dimension.
   const dwellOk = (b: string) => (DWELL_BUCKETS as readonly string[]).includes(b);
 
   switch (d) {
