@@ -28,11 +28,21 @@ import { registerTrackRoutes } from "./routes/track.js";
 export async function buildApp(
   store: Store,
   env: ServerEnv,
-  deps: { runner?: SyncRunner } = {},
+  deps: { runner?: SyncRunner; logStream?: { write(line: string): void } } = {},
 ): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
       level: env.logLevel,
+      ...(deps.logStream ? { stream: deps.logStream } : {}),
+      // The default request serializer adds remoteAddress and remotePort. With
+      // trustProxy on, that is the visitor's address, on disk in the container log.
+      serializers: {
+        req: (req: { method: string; url: string; host?: string }) => ({
+          method: req.method,
+          url: req.url,
+          host: req.host,
+        }),
+      },
       // Keep secrets/PII out of logs (undercuts the privacy-by-omission stance otherwise).
       redact: {
         paths: ["req.headers.authorization", "req.headers.cookie", 'res.headers["set-cookie"]'],

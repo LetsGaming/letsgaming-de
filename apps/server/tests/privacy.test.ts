@@ -54,6 +54,25 @@ test("no analytics table has a column that could hold an identifier", () => {
   db.close();
 });
 
+test("request logs carry no client address", async () => {
+  const lines: string[] = [];
+  const store = openStore(":memory:");
+  const env = loadEnv({ CMS_TOKEN: TOKEN, WEB_ORIGIN: "http://localhost:4321", TRUST_PROXY: "true" });
+  const app = await buildApp(store, env, { logStream: { write: (line: string) => void lines.push(line) } });
+  await app.inject({
+    method: "POST",
+    url: "/api/pulse",
+    remoteAddress: "198.51.100.23",
+    headers: { "content-type": "text/plain", "x-forwarded-for": "203.0.113.99" },
+    payload: JSON.stringify({ events: [{ d: "viewport", k: "desktop" }] }),
+  });
+  await app.close();
+  const log = lines.join("");
+  assert.match(log, /incoming request/, "request logging is still on");
+  assert.doesNotMatch(log, /remoteAddress|remotePort/);
+  assert.doesNotMatch(log, /198\.51\.100\.23|203\.0\.113\.99/);
+});
+
 const IPV4 = /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/;
 const IPV6 = /(?:[0-9a-f]{1,4}:){2,}[0-9a-f]{0,4}|::[0-9a-f]{1,4}/i;
 
