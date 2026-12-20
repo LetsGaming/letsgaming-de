@@ -1,0 +1,217 @@
+/**
+ * The visit vocabulary: what the server measures about one visit, how sure it is
+ * that a person made it, and which counters a closed visit becomes.
+ *
+ * A visit exists only in server memory while it is open. This file is the single
+ * place that turns a closed visit into stored values, so it is also the privacy
+ * filter: only the allow-listed, coarse keys built here can reach the store.
+ */
+
+import { DWELL_BUCKETS, dwellBucket, sessionTabsBucket, type DwellBucket } from "./engagement.js";
+
+/** How sure the classifier is, from "a person interacted" to "says it is a program". */
+export const VISIT_CLASSES = ["high", "likely", "unknown", "likely_auto", "auto"] as const;
+export type VisitClass = (typeof VISIT_CLASSES)[number];
+
+/** The classes counted as estimated human traffic. `unknown` is never added to either side. */
+export const HUMAN_CLASSES: readonly VisitClass[] = ["high", "likely"];
+export const isHumanClass = (c: VisitClass): boolean => HUMAN_CLASSES.includes(c);
+
+/** Site functions that count as an outcome of a visit. */
+export const GOALS = ["contact", "guestbook", "wave", "outbound"] as const;
+export type Goal = (typeof GOALS)[number];
+
+/** Reasons a visit landed in a human or unknown class. Automated reasons are classifier rule ids. */
+export const EVIDENCE_REASON = {
+  interaction: "interaction",
+  navHeaders: "nav-headers",
+  scriptRan: "script-ran",
+  none: "no-evidence",
+  verified: "crawler-verified",
+  declared: "crawler-declared",
+  spoofed: "spoofed-crawler",
+} as const;
+
+export {
+  DAY_GRAIN_DIMENSIONS,
+  HOUR_GRAIN_VISIT_DIMENSIONS,
+  VISIT_DIMENSIONS,
+  type VisitDimension,
+} from "./visit-dimensions.js";
+import type { VisitDimension } from "./visit-dimensions.js";
+
+export const VISIT_IDLE_MS = 30 * 60 * 1000;
+/** Open visits held in memory at once; the oldest is closed early past this. */
+export const MAX_OPEN_VISITS = 5000;
+/** Pages kept per visit for flows; later pages still count in `v_pages`. */
+export const MAX_VISIT_PAGES = 50;
+
+const OTHER_PATH = "(other)";
+const PATH_KEY = /^\/[^\s|>]{0,119}$/;
+
+/** A path as a counter key: bounded, and free of the separators keys are built with. */
+export function pathKey(path: string): string {
+  return PATH_KEY.test(path) ? path : OTHER_PATH;
+}
+
+export const flowKey = (from: string, to: string): string => `${from}>${to}`;
+export const pairKey = (kind: "es" | "gs" | "ge", a: string, b: string): string => `${kind}|${a}|${b}`;
+
+/** What the classifier knows about a visit when it closes. */
+export interface VisitEvidence {
+  /** A self-identifying user agent: family and rule id. */
+  declared?: { family: string; rule: string };
+  /** Address matched the operator's published ranges; null when no list exists for it. */
+  verified?: boolean | null;
+  /** Rule ids of every automation signal seen on any request of the visit. */
+  botReasons: readonly string[];
+  /** A page request carried the headers a browser navigation sends. */
+  navHeaders: boolean;
+  /** The page made a functional API call or the script reported in. */
+  scriptRan: boolean;
+  /** The script reported scroll, click, a section seen or visible time. */
+  interacted: boolean;
+}
+
+export interface VisitVerdict {
+  class: VisitClass;
+  reasons: string[];
+  /** Set for automated classes: `<family>:<verified|declared|likely>`. */
+  auto?: string;
+}
+
+const LIKELY_AUTO_FAMILY = "Unidentified automation";
+
+/**
+ * The class of a closed visit. Order matters: a program that says so is the most
+ * certain statement available, then any automation signal, and only a visit with
+ * neither can be human. A crawler name from an address outside the operator's
+ * ranges is a liar, so it drops to likely automated.
+ */
+export function classifyVisit(e: VisitEvidence): VisitVerdict {
+  if (e.declared && e.verified !== false) {
+    const status = e.verified === true ? "verified" : "declared";
+    return {
+      class: "auto",
+      reasons: [e.declared.rule, status === "verified" ? EVIDENCE_REASON.verified : EVIDENCE_REASON.declared],
+      auto: `${e.declared.family}:${status}`,
+    };
+  }
+  if (e.declared) {
+    return {
+      class: "likely_auto",
+      reasons: [EVIDENCE_REASON.spoofed, e.declared.rule],
+      auto: `${e.declared.family}:likely`,
+    };
+  }
+  if (e.botReasons.length > 0) {
+    return { class: "likely_auto", reasons: [...new Set(e.botReasons)], auto: `${LIKELY_AUTO_FAMILY}:likely` };
+  }
+  if (e.interacted) {
+    return { class: "high", reasons: [EVIDENCE_REASON.interaction] };
+  }
+  if (e.navHeaders || e.scriptRan) {
+    return {
+      class: "likely",
+      reasons: [
+        ...(e.navHeaders ? [EVIDENCE_REASON.navHeaders] : []),
+        ...(e.scriptRan ? [EVIDENCE_REASON.scriptRan] : []),
+      ],
+    };
+  }
+  return { class: "unknown", reasons: [EVIDENCE_REASON.none] };
+}
+
+/** A visit at the moment it closes. Held in memory only; never stored as a row. */
+export interface ClosedVisit {
+  verdict: VisitVerdict;
+  /** Served pages in order, already reduced to path keys. */
+  pages: readonly string[];
+  /** All page requests, including those past MAX_VISIT_PAGES. */
+  pageCount: number;
+  source: string;
+  referrer: string;
+  device: string;
+  browser: string;
+  os: string;
+  goals: readonly Goal[];
+  /** Visible time reported by the script, or the span between first and last request. */
+  durationMs: number;
+}
+
+export interface VisitCounter {
+  dimension: VisitDimension;
+  key: string;
+}
+
+/**
+ * The counters one closed visit becomes. Automated and unknown visits get a class
+ * and a reason and nothing that describes a person; only human classes fill the
+ * page, source and device dimensions.
+ */
+export function visitCounters(v: ClosedVisit): VisitCounter[] {
+  const out: VisitCounter[] = [{ dimension: "v_class", key: v.verdict.class }];
+  for (const reason of v.verdict.reasons) out.push({ dimension: "v_reason", key: reason });
+  if (v.verdict.auto) out.push({ dimension: "v_auto", key: v.verdict.auto });
+  if (!isHumanClass(v.verdict.class) || v.pages.length === 0) return out;
+
+  const entry = v.pages[0]!;
+  const exit = v.pages[v.pages.length - 1]!;
+  out.push({ dimension: "v_entry", key: entry }, { dimension: "v_exit", key: exit });
+  for (const page of v.pages) out.push({ dimension: "v_page", key: page });
+  for (let i = 1; i < v.pages.length; i++) {
+    if (v.pages[i] !== v.pages[i - 1]) out.push({ dimension: "v_flow", key: flowKey(v.pages[i - 1]!, v.pages[i]!) });
+  }
+  out.push(
+    { dimension: "v_pages", key: sessionTabsBucket(v.pageCount) },
+    { dimension: "v_time", key: dwellBucket(v.durationMs) },
+    { dimension: "v_source", key: v.source },
+    { dimension: "v_referrer", key: v.referrer },
+    { dimension: "v_device", key: v.device },
+    { dimension: "v_browser", key: v.browser },
+    { dimension: "v_os", key: v.os },
+    { dimension: "v_x", key: pairKey("es", entry, v.source) },
+  );
+  for (const goal of new Set(v.goals)) {
+    out.push(
+      { dimension: "v_goal", key: goal },
+      { dimension: "v_x", key: pairKey("gs", goal, v.source) },
+      { dimension: "v_x", key: pairKey("ge", goal, entry) },
+    );
+  }
+  return out;
+}
+
+/** Split a `v_x` key back into its kind and two values, or null when malformed. */
+export function parsePairKey(key: string): { kind: "es" | "gs" | "ge"; a: string; b: string } | null {
+  const [kind, a, b, extra] = key.split("|");
+  if ((kind !== "es" && kind !== "gs" && kind !== "ge") || !a || !b || extra !== undefined) return null;
+  return { kind, a, b };
+}
+
+export const isDwellBucket = (k: string): k is DwellBucket => (DWELL_BUCKETS as readonly string[]).includes(k);
+
+/**
+ * One page or API request as the web app reports it to the server. It carries the
+ * client address so the server can group requests in memory; the address is used
+ * there and dropped, and nothing in this record is stored as it is.
+ */
+export interface HitRecord {
+  method: string;
+  /** Request target, query included (read for utm tags and probe rules, never stored). */
+  path: string;
+  status: number;
+  ua: string;
+  referrer: string;
+  ip: string;
+  /** The request came through the CDN (it carried the CDN's ray header). */
+  viaCdn: boolean;
+  /** Sec-Fetch-Mode and Sec-Fetch-Dest, when sent. */
+  fetchMode?: string;
+  fetchDest?: string;
+  /** Sec-Purpose or Purpose said prefetch or prerender. */
+  prefetch: boolean;
+  acceptLanguage: boolean;
+  /** DNT: 1, Sec-GPC: 1 or the opt-out cookie. */
+  objection: boolean;
+}

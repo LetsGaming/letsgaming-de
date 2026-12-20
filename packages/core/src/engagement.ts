@@ -14,6 +14,7 @@
  */
 
 import { THEMES } from "./theme.js";
+import { VISIT_DIMENSIONS } from "./visit-dimensions.js";
 
 /** Coarse dwell/duration buckets (never store precise milliseconds). */
 export const DWELL_BUCKETS = [
@@ -273,7 +274,7 @@ export type LogDimension = (typeof LOG_DIMENSIONS)[number];
  * missed there is a counter the store refuses to hold, and the beacon fails
  * validation silently, which reads as nobody visiting.
  */
-export const ANALYTICS_DIMENSIONS = [...LOG_DIMENSIONS, ...ENGAGEMENT_DIMENSIONS] as const;
+export const ANALYTICS_DIMENSIONS = [...LOG_DIMENSIONS, ...ENGAGEMENT_DIMENSIONS, ...VISIT_DIMENSIONS] as const;
 export type AnalyticsDimension = (typeof ANALYTICS_DIMENSIONS)[number];
 
 /**
