@@ -61,7 +61,7 @@ const requests = computed(() => labelRows(props.report.traffic.requests, request
       </p>
     </template>
 
-    <details class="more">
+    <details class="expand">
       <summary>Details</summary>
       <div class="body">
         <section v-if="families.length" aria-labelledby="auto-families">
@@ -155,7 +155,7 @@ const requests = computed(() => labelRows(props.report.traffic.requests, request
 .line {
   margin: 0;
 }
-.more > summary {
+.expand > summary {
   cursor: pointer;
   min-height: 32px;
   display: flex;

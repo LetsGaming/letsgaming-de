@@ -47,6 +47,18 @@ export function visitorsPerDay(total: number | null, hours: number): number | nu
   return total === null ? null : total / daysInRange(hours);
 }
 
+/**
+ * The part of the window that has visit data, in hours. A range that starts
+ * before measurement did (a year, one month after the update) must not spread
+ * its visitors over days that were never measured.
+ */
+export function measuredHours(report: Pick<AnalyticsReport, "range" | "chart" | "since">): number {
+  const total = report.chart?.buckets.length ?? 0;
+  if (total === 0) return report.range.hours;
+  const first = firstMeasuredIndex(report.chart.buckets, report.range.unit, report.since, report.range.timeZone);
+  return (report.range.hours * (total - Math.min(first, total - 1))) / total;
+}
+
 export function formatPerDay(value: number): string {
   const tenth = Math.round(value * 10) / 10;
   return tenth < 10 ? tenth.toFixed(1) : formatCount(value);
@@ -157,7 +169,7 @@ export function headlineTiles(report: AnalyticsReport): TileView[] {
     sparkLabel: `${TILE_COPY[id].label}, one value per ${unit}: ${series.join(", ") || "no data"}`,
   });
 
-  const perDay = visitorsPerDay(h.visitors.total, hours);
+  const perDay = visitorsPerDay(h.visitors.total, measuredHours(report));
   const engaged = h.engagedShare.total;
   return [
     build("humanVisits", h.humanVisits, h.humanVisits.total === null ? "" : formatCount(h.humanVisits.total), "count"),

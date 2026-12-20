@@ -21,6 +21,7 @@ import {
   visitSeries,
   visitSplit,
   visitorsPerDay,
+  measuredHours,
 } from "../../src/lib/analytics-view";
 
 const metric = (over: Partial<ReportMetric> = {}): ReportMetric => ({
@@ -68,6 +69,12 @@ describe("rates", () => {
     expect(visitorsPerDay(60, 720)).toBe(2);
     expect(visitorsPerDay(5, 24)).toBe(5);
     expect(visitorsPerDay(null, 24)).toBeNull();
+    // A year-long window measured for its last 30 days is 30 days of data, not 365.
+    const days = Array.from({ length: 365 }, (_, i) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10));
+    const year = { range: { from: days[0]!, to: days[364]!, unit: "day" as const, timeZone: "UTC", hours: 8760, previous: null }, chart: { buckets: days, high: [], likely: [], unknown: [], automated: [], anomalies: [] } };
+    expect(measuredHours({ ...year, since: `${days[335]}T00` })).toBe(30 * 24);
+    expect(measuredHours({ ...year, since: null })).toBe(8760);
+    expect(measuredHours({ ...year, since: "2020-01-01T00" })).toBe(8760);
   });
   it("uses one decimal below ten", () => {
     expect(formatPerDay(2.46)).toBe("2.5");
