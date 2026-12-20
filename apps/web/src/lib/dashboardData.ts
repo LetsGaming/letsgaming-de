@@ -1,5 +1,5 @@
 import type { AnalyticsReport } from "@lg/core";
-import { formatPerDay, visitorsPerDay } from "./analytics-view";
+import { formatPerDay, measuredHours, visitorsPerDay } from "./analytics-view";
 
 export interface VisitsSummary {
   /** Null when the figure is undefined for the window. */
@@ -18,7 +18,7 @@ export interface VisitsSummary {
 /** Human visits as the Dashboard shows them: the report's headline figures, untouched. */
 export function visitsSummary(a: AnalyticsReport): VisitsSummary {
   const m = a.headline.humanVisits;
-  const perDay = visitorsPerDay(a.headline.visitors.total, a.range.hours);
+  const perDay = visitorsPerDay(a.headline.visitors.total, measuredHours(a));
   return {
     total: m.total,
     previous: m.previous,

@@ -19,7 +19,7 @@ const rows = computed(() => props.report.sources.rows.map((r) => ({ key: r.key, 
     :total="report.sources.total"
     empty="No visits with a known source in this range."
   >
-    <details class="more">
+    <details class="expand">
       <summary>Referring sites</summary>
       <AnalyticsCard
         bare
@@ -30,7 +30,7 @@ const rows = computed(() => props.report.sources.rows.map((r) => ({ key: r.key, 
         empty="No referring sites in this range. Direct visits have none."
       />
     </details>
-    <details class="more">
+    <details class="expand">
       <summary>Name a source</summary>
       <ReferrerRules />
     </details>
@@ -38,7 +38,7 @@ const rows = computed(() => props.report.sources.rows.map((r) => ({ key: r.key, 
 </template>
 
 <style scoped>
-.more > summary {
+.expand > summary {
   cursor: pointer;
   min-height: 32px;
   display: flex;
