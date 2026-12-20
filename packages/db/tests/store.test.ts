@@ -357,8 +357,6 @@ test("rollupAndPrune keeps old hours as a day rollup and prunes them", () => {
   const daily = store.analytics.rollupTop("day", "path", day(-1), day(1));
   assert.equal(daily[0]?.key, "/");
   assert.equal(daily[0]?.count, 2);
-  // The legacy UTC-day table is no longer written.
-  assert.deepEqual(store.analytics.top("path", day(-1), day(1)), []);
   store.close();
 });
 

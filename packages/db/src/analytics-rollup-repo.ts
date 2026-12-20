@@ -2,7 +2,6 @@ import {
   SUMMARY_METRICS,
   emptySummary,
   summarize,
-  summaryMetricsOf,
   type SummaryMetric,
   type SummaryValues,
 } from "@lg/core";
@@ -359,18 +358,6 @@ export function rollupRepo(db: DB) {
     clearAllRollups(): void {
       transact(db, () => {
         db.exec("DELETE FROM analytics_rollup; DELETE FROM analytics_summary; DELETE FROM analytics_rollup_state;");
-      });
-    },
-
-    /** Drop stored rows of the given dimensions and the summary figures they feed. */
-    clearRollupDimensions(dimensions: readonly string[]): void {
-      if (dimensions.length === 0) return;
-      transact(db, () => {
-        db.prepare(`DELETE FROM analytics_rollup WHERE dimension IN (${inList(dimensions)})`).run(...dimensions);
-        const metrics = dimensions.flatMap(summaryMetricsOf);
-        if (metrics.length > 0) {
-          db.prepare(`DELETE FROM analytics_summary WHERE metric IN (${inList(metrics)})`).run(...metrics);
-        }
       });
     },
 

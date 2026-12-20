@@ -10,6 +10,7 @@
 
 import type { AnalyticsRow, AnalyticsSources } from "./api.js";
 import type { DwellBucket, ScrollDepth, SessionTabBucket } from "./engagement.js";
+import type { ReferrerRule } from "./traffic-source.js";
 import type { Goal, VisitClass } from "./visits.js";
 
 /** One headline number with its comparison and trend. */
@@ -130,6 +131,8 @@ export interface AnalyticsReport {
   sources: AnalyticsSources;
   /** Referring sites, grouped by the referrer rules, human visits only. */
   referrers: AnalyticsRow[];
+  /** The owner's custom rules that name a referring host, as stored. */
+  referrerRules: ReferrerRule[];
 
   pages: ReportPage[];
   /** Most frequent page-to-page moves. */

@@ -37,12 +37,9 @@ import {
   DWELL_BUCKETS,
   GuestbookStatus,
   LAUNCH_NAV,
-  PAIRED_DIMENSIONS,
   VISIT_TRIGGERS,
-  pairEntries,
   type ClosedVisit,
   type Goal,
-  type PairedDimension,
   SCROLL_DEPTHS,
   THEMES,
   VIEWPORT_BUCKETS,
@@ -58,6 +55,9 @@ import {
 import { BOT_FAMILY } from "../src/analytics/agent.js";
 import { PROBE_FAMILY } from "../src/analytics/probe.js";
 import { dayGrainBucket } from "../src/analytics/visits.js";
+
+/** What one page view wrote under the old request-based method. */
+const OLD_PAGE_VIEW_DIMENSIONS = ["path", "referrer", "browser", "os", "device"] as const;
 
 const dbPath = process.env.DB_PATH;
 if (!dbPath) {
@@ -271,17 +271,16 @@ function seedOldMethod(hits: Hits, firstDay: string): { days: number; pageviews:
 
       const views = Math.round(int(1, 6) * activity * (0.5 + rand()));
       for (let i = 0; i < views; i++) {
-        const view: Partial<Record<PairedDimension, string>> = {
+        const view: Partial<Record<(typeof OLD_PAGE_VIEW_DIMENSIONS)[number], string>> = {
           path: pick(paths),
           browser: pick(browsers),
           os: pick(osList),
           device: pick(devices),
         };
         if (rand() < 0.7) view.referrer = pick(referrers);
-        for (const dimension of PAIRED_DIMENSIONS) {
+        for (const dimension of OLD_PAGE_VIEW_DIMENSIONS) {
           if (view[dimension]) push(hits, bucket, dimension, view[dimension]);
         }
-        for (const pair of pairEntries(view)) hits.push({ bucket, ...pair });
         pageviews++;
       }
 

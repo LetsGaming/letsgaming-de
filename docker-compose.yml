@@ -2,9 +2,8 @@
 # with SQLite + uploaded media on a mounted volume; one for the Nuxt SSR site.
 # Put TLS on your reverse proxy (Traefik/Caddy/nginx + Let's Encrypt).
 #
-# Traffic analytics are ingested in-process every 5 minutes from the log directory
-# mounted via ACCESS_LOG_DIR (below); no separate cron is needed. See
-# docs/operations/analytics-ingestion.md.
+# Visits are measured in the application: the web service reports page requests
+# to the server service. See docs/operations/analytics.md.
 
 services:
   server:
@@ -48,12 +47,7 @@ services:
       # Discord presence widget (Lanyard). The user id is public; the server does
       # the fetching + filtering. Which categories show is edited in the CMS.
       DISCORD_USER_ID: ${DISCORD_USER_ID:-}
-      # Traffic analytics (Top paths/referrers/browsers/OS/devices) from the
-      # reverse-proxy access log. Set ACCESS_LOG (the log's path INSIDE the
-      # container, under /logs) and ACCESS_LOG_DIR (the HOST directory that holds
-      # it, mounted below). Leave both unset to disable; engagement stats still
-      # work. The IP is dropped at parse time and never stored.
-      ACCESS_LOG: ${ACCESS_LOG:-}
+      # The site's own hostname, so its pages are not listed as a referrer.
       ANALYTICS_OWN_HOST: ${ANALYTICS_OWN_HOST:-}
       # Visit measurement. The web service reports each page request to this one
       # and presents this key; unset turns visit measurement off. EXPECT_CDN marks
@@ -72,23 +66,6 @@ services:
     volumes:
       # The store + media are the archive; this volume is what you back up.
       - store:/data
-      # The HOST directory that holds the access log, mounted read-only at /logs.
-      # A directory (not the file) so a rotated or replaced log (e.g. a script that
-      # swaps the file with mv) is picked up with no restart. Unset ACCESS_LOG_DIR
-      # falls back to an empty volume, so the mount is always valid and analytics
-      # from the log stay off until you set it.
-      #
-      # This container runs as `node`, so the log has to be world-readable (o+r)
-      # in a traversable directory (o+x). *Whatever writes the file owns that*,
-      # and for a remote proxy that's scripts/ingest-analytics.sh, which chmods
-      # 0644 before an atomic mv and now refuses to report success otherwise.
-      #
-      # Do NOT fix this here. `group_add: ["4"]`, `chgrp adm <log>`, a host-side
-      # `chmod 640` — all of them fix a file that ingest-analytics.sh replaces on
-      # its next run, so they work exactly once and then stop with nothing having
-      # changed. If the log is written locally instead (logrotate, a local nginx),
-      # give the *writer* the mode: `create 0644 root root` in the logrotate stanza.
-      - ${ACCESS_LOG_DIR:-logs_empty}:/logs:ro
     ports:
       - "8787:8787"
 
@@ -149,5 +126,3 @@ services:
 
 volumes:
   store:
-  # Empty fallback so the /logs mount is valid when ACCESS_LOG_DIR is unset.
-  logs_empty:
