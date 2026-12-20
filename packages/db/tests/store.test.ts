@@ -333,7 +333,7 @@ test("projects come from GitHub — pinned first, then most-recent", () => {
   store.close();
 });
 
-test("rollupAndPrune bundles old hourly into daily and prunes", () => {
+test("rollupAndPrune keeps old hours as a day rollup and prunes them", () => {
   const store = openStore(":memory:");
   const old = new Date(Date.now() - 100 * 86400000).toISOString().slice(0, 13);
   const recent = new Date().toISOString().slice(0, 13);
@@ -349,11 +349,16 @@ test("rollupAndPrune bundles old hourly into daily and prunes", () => {
   // The old bucket is gone from hourly…
   assert.equal(store.analytics.topHourly("path", "0000", "9999").length, 1);
   assert.equal(store.analytics.topHourly("path", "0000", "9999")[0]?.key, "/work");
-  // …and rolled into daily with its summed count.
-  const day = old.slice(0, 10);
-  const daily = store.analytics.top("path", day, day);
+  // …and kept in the day grain with its summed count. The Berlin day of a UTC
+  // hour is that date or the next one.
+  store.analytics.advanceRollupState("day", "9999-12-31", new Date().toISOString());
+  const at = Date.parse(`${old}:00:00Z`);
+  const day = (offset: number) => new Date(at + offset * 86400000).toISOString().slice(0, 10);
+  const daily = store.analytics.rollupTop("day", "path", day(-1), day(1));
   assert.equal(daily[0]?.key, "/");
   assert.equal(daily[0]?.count, 2);
+  // The legacy UTC-day table is no longer written.
+  assert.deepEqual(store.analytics.top("path", day(-1), day(1)), []);
   store.close();
 });
 

@@ -8,6 +8,7 @@ import { skipWhileRunning, tracked } from "./sync/tracked.js";
 import { resolveGameMetadata } from "./sync/game-metadata.js";
 import { resolveGameImages } from "./sync/game-images.js";
 import { ingestLog } from "./analytics/ingest.js";
+import { createCrawlerVerifier } from "./analytics/verify-bots.js";
 import cron from "node-cron";
 import { existsSync, statSync } from "node:fs";
 import { basename } from "node:path";
@@ -24,6 +25,9 @@ const GAME_METADATA_SWEEP_SCHEDULE = "23 * * * *";
  *  application, so its image appears within one or two ticks of first play. A
  *  sweep with nothing pending is a single query. */
 const GAME_IMAGES_SWEEP_SCHEDULE = "*/5 * * * *";
+
+/** Once a day, off the hour: reload the published crawler address ranges. */
+const CRAWLER_RANGES_SCHEDULE = "41 3 * * *";
 
 /** Every 5 minutes: incremental, idempotent access-log ingest. */
 const ANALYTICS_INGEST_SCHEDULE = "*/5 * * * *";
@@ -48,7 +52,20 @@ const runner = new SyncRunner(
   (msg) => app.log.info(msg),
   env.retainHourlyDays,
 );
-const app = await buildApp(store, env, { runner });
+// Published crawler address ranges, loaded at boot and once a day. Until a list
+// has loaded, its crawlers count as declared rather than verified.
+const crawlers = createCrawlerVerifier();
+const refreshCrawlers = () =>
+  void crawlers.refresh().then(({ loaded, failed }) => {
+    app.log.info(`[analytics] crawler ranges loaded: ${loaded.join(", ") || "none"}${failed.length ? `; failed: ${failed.join(", ")}` : ""}`);
+  });
+const app = await buildApp(store, env, { runner, verifyCrawler: (ua, ip) => crawlers.verify(ua, ip) });
+if (env.analyticsIngestKey) {
+  refreshCrawlers();
+} else {
+  app.log.warn("[analytics] ANALYTICS_INGEST_KEY is not set: visits are not measured.");
+}
+const crawlerTask = env.analyticsIngestKey ? cron.schedule(CRAWLER_RANGES_SCHEDULE, refreshCrawlers) : undefined;
 runner.start();
 
 // Presence is polled on its own schedule, not as a source: a source's newest
@@ -186,6 +203,7 @@ const shutdown = async (signal: string) => {
   runner.stop();
   sampler.stop();
   ingestTask?.stop();
+  crawlerTask?.stop();
   rawgTask?.stop();
   gameImagesTask.stop();
   await app.close();

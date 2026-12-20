@@ -138,6 +138,9 @@ async function main() {
   const sharedEnv = {
     ...process.env,
     TZ: "Europe/Berlin",
+    // Shared by both processes: the web app presents it when it reports page
+    // requests to the backend, which is what turns visit measurement on.
+    ANALYTICS_INGEST_KEY: randomBytes(24).toString("hex"),
     DB_PATH: dbPath,
     MEDIA_DIR: mediaDir,
   };

@@ -55,6 +55,13 @@ services:
       # work. The IP is dropped at parse time and never stored.
       ACCESS_LOG: ${ACCESS_LOG:-}
       ANALYTICS_OWN_HOST: ${ANALYTICS_OWN_HOST:-}
+      # Visit measurement. The web service reports each page request to this one
+      # and presents this key; unset turns visit measurement off. EXPECT_CDN marks
+      # page requests that did not come through Cloudflare as automation.
+      # SCRIPT=off stops the in-page engagement script from being recorded.
+      ANALYTICS_INGEST_KEY: ${ANALYTICS_INGEST_KEY:-}
+      ANALYTICS_EXPECT_CDN: ${ANALYTICS_EXPECT_CDN:-false}
+      ANALYTICS_SCRIPT: ${ANALYTICS_SCRIPT:-on}
       # Wakapi (coding time), LAN-only; the sync worker reaches it over the local
       # network, so no ports are published and nothing is exposed to the internet.
       WAKAPI_URL: ${WAKAPI_URL:-}
@@ -130,6 +137,9 @@ services:
       # falls back to this, then to the committed fixture). Also lets the browser
       # find the API for presence/CMS/media, which stays cross-origin.
       API_URL: http://server:8787
+      # Presented to the server with each reported page request (visit measurement).
+      ANALYTICS_INGEST_KEY: ${ANALYTICS_INGEST_KEY:-}
+      ANALYTICS_SCRIPT: ${ANALYTICS_SCRIPT:-on}
     volumes:
       # Read-only: web reads the store the server writes. WAL lets this reader see
       # committed writes without blocking the writer.

@@ -23,8 +23,7 @@ const record = (over: Record<string, unknown> = {}) => ({
   status: 200,
   ua: CHROME,
   referrer: "",
-  ip: "127.0.0.1",
-  viaCdn: true,
+  peer: "127.0.0.1",
   fetchMode: "navigate",
   fetchDest: "document",
   prefetch: false,
@@ -77,6 +76,15 @@ test("an automated browser that reports itself is not a person", async () => {
   await app.close();
   assert.deepEqual(classes(), [{ key: "likely_auto", count: 1 }]);
   assert.equal(store.analytics.topHourly("v_reason", "0000", "9999", 10)[0]?.key, "script-webdriver");
+});
+
+test("a forwarded address the visitor made up does not become the client", async () => {
+  const { app, store } = await setup({ TRUST_PROXY: "true", ANALYTICS_EXPECT_CDN: "true" });
+  // Reached the origin directly, claiming to be a CDN edge forwarding a Google address.
+  await post(app, record({ peer: "10.0.0.2", forwardedFor: "66.249.64.5, 172.71.164.49, 203.0.113.50", cfConnectingIp: "66.249.64.5" }));
+  await app.close();
+  assert.deepEqual(store.analytics.topHourly("v_class", "0000", "9999", 10), [{ key: "likely_auto", count: 1 }]);
+  assert.ok(store.analytics.topHourly("v_reason", "0000", "9999", 10).some((r) => r.key === "not-via-cdn"));
 });
 
 test("a caller without the key is refused, and a malformed record is rejected", async () => {

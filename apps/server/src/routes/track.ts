@@ -18,7 +18,7 @@
 
 import { type EngagementDimension, type NavNode, hasObjection, validateTrackEvent } from "@lg/core";
 import type { HourlyHit, Store } from "@lg/db";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ScriptEvent, VisitAssembler } from "../analytics/visits.js";
 import type { ServerEnv } from "../env.js";
 import { badRequest, tooManyRequests } from "../errors.js";
@@ -64,7 +64,13 @@ class Limiter {
   }
 }
 
-export function registerTrackRoutes(app: FastifyInstance, store: Store, env: ServerEnv, visits: VisitAssembler): void {
+export function registerTrackRoutes(
+  app: FastifyInstance,
+  store: Store,
+  env: ServerEnv,
+  visits: VisitAssembler,
+  clientAddress: (req: FastifyRequest) => string,
+): void {
   const limiter = new Limiter();
 
   app.post("/api/pulse", async (req, reply) => {
@@ -112,7 +118,7 @@ export function registerTrackRoutes(app: FastifyInstance, store: Store, env: Ser
       }
     }
     if (hits.length) store.analytics.recordHourly(hits);
-    if (evidence.length) visits.script(req.ip, header("user-agent") ?? "", evidence);
+    if (evidence.length) visits.script(clientAddress(req), header("user-agent") ?? "", evidence);
 
     // Nothing to return; sendBeacon ignores the response.
     return reply.code(204).send();

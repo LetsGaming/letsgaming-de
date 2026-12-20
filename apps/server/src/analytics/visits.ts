@@ -90,6 +90,16 @@ interface OpenVisit {
   recentPages: number[];
 }
 
+/**
+ * One spelling per address. The web app and the API can see the same client as an
+ * IPv4-mapped IPv6 address on one side and plain IPv4 on the other, and loopback
+ * as either family.
+ */
+const sameAddress = (ip: string): string => {
+  const plain = ip.trim().toLowerCase().replace(/^::ffff:/, "");
+  return plain === "::1" ? "127.0.0.1" : plain;
+};
+
 /** The hour bucket that stands for a whole Berlin day: local noon, on any day length. */
 export function dayGrainBucket(ms: number): string {
   const day = bucketDay(hourBucket(ms), ROLLUP_TIME_ZONE);
@@ -120,7 +130,8 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
   let salt = randomBytes(32);
   let saltDay = bucketDay(hourBucket(now()), ROLLUP_TIME_ZONE);
 
-  const keyOf = (ip: string, ua: string): string => createHmac("sha256", salt).update(ip).update("\n").update(ua).digest("base64");
+  const keyOf = (ip: string, ua: string): string =>
+    createHmac("sha256", salt).update(sameAddress(ip)).update("\n").update(ua).digest("base64");
 
   const close = (key: string, visit: OpenVisit): void => {
     open.delete(key);
