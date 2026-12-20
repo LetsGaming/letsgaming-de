@@ -165,6 +165,25 @@ export function rollupRepo(db: DB) {
       PAIR_DIMENSION_PREFIX,
     ) ?? null;
 
+  /** The first hour that holds a row of `dimension`, from the hourly rows or the day rollups. */
+  const firstBucketOf = (dimension: string): string | null => {
+    const hourly = mapRow(
+      db.prepare("SELECT MIN(bucket) AS b FROM analytics_hourly WHERE dimension = ?"),
+      (r) => (r.b == null ? null : asText(r.b)),
+      dimension,
+    );
+    const day = mapRow(
+      db.prepare("SELECT MIN(bucket) AS b FROM analytics_rollup WHERE grain = 'day' AND dimension = ?"),
+      (r) => (r.b == null ? null : asText(r.b)),
+      dimension,
+    );
+    if (!day) return hourly ?? null;
+    // The hourly row is the precise answer while it is still there for that day.
+    if (hourly && bucketDay(hourly, ROLLUP_TIME_ZONE) === day) return hourly;
+    const dayHour = hourBucket(localDayStartMs(day, ROLLUP_TIME_ZONE));
+    return hourly && hourly < dayHour ? hourly : dayHour;
+  };
+
   return {
     materialize,
     isMaterialized,
@@ -301,19 +320,15 @@ export function rollupRepo(db: DB) {
      * the hourly rows and, once those are pruned, in the day rollups.
      */
     confirmationSince(): string | null {
-      const hourly = mapRow(
-        db.prepare("SELECT MIN(bucket) AS b FROM analytics_hourly WHERE dimension = 'visit'"),
-        (r) => (r.b == null ? null : asText(r.b)),
-      );
-      const day = mapRow(
-        db.prepare("SELECT MIN(bucket) AS b FROM analytics_rollup WHERE grain = 'day' AND dimension = 'visit'"),
-        (r) => (r.b == null ? null : asText(r.b)),
-      );
-      if (!day) return hourly ?? null;
-      // The hourly row is the precise answer while it is still there for that day.
-      if (hourly && bucketDay(hourly, ROLLUP_TIME_ZONE) === day) return hourly;
-      const dayHour = hourBucket(localDayStartMs(day, ROLLUP_TIME_ZONE));
-      return hourly && hourly < dayHour ? hourly : dayHour;
+      return firstBucketOf("visit");
+    },
+
+    /**
+     * The first hour a visit was classified: where the visit model starts. Before
+     * it, the store holds request counts under the old definitions only.
+     */
+    visitModelSince(): string | null {
+      return firstBucketOf("v_class");
     },
 
     /**
@@ -354,8 +369,8 @@ export function rollupRepo(db: DB) {
     /**
      * Storage retention: an hourly row is dropped only once its Berlin day is
      * stored in the day grain. Whole Berlin days older than `retainDays` are
-     * materialized first, verified, then folded into the legacy UTC `analytics_daily`
-     * table (kept for the older tooling) and deleted from the hourly table. The
+     * materialized first, verified, then deleted from the hourly table. `rolledUp`
+     * counts those days. The
      * Berlin day containing the cutoff is kept whole until it ends, so a day is
      * never half-pruned. Old hour rollups go too. Idempotent.
      */
@@ -379,17 +394,7 @@ export function rollupRepo(db: DB) {
           materialize("day", day);
           if (!isMaterialized("day", day)) continue;
           const { fromB, toB } = dayHourSpan(day, ROLLUP_TIME_ZONE);
-          rolledUp += Number(
-            db
-              .prepare(
-                `INSERT INTO analytics_daily (day, dimension, key, count)
-                 SELECT substr(bucket, 1, 10) AS day, dimension, key, SUM(count)
-                 FROM analytics_hourly WHERE bucket BETWEEN ? AND ?
-                 GROUP BY day, dimension, key
-                 ON CONFLICT(day, dimension, key) DO UPDATE SET count = count + excluded.count`,
-              )
-              .run(fromB, toB).changes,
-          );
+          rolledUp++;
           pruned += Number(db.prepare("DELETE FROM analytics_hourly WHERE bucket BETWEEN ? AND ?").run(fromB, toB).changes);
         }
         const hourKeep = hourBucket(now - HOUR_ROLLUP_RETAIN_DAYS * MS_PER_DAY);

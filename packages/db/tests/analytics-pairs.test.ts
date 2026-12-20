@@ -56,9 +56,9 @@ test("sumHourly is exact, not cut off at a top-N", () => {
   assert.equal(store.analytics.sumHourly("probe", ...W), 0);
 });
 
-test("pair rows roll up into daily rows and are removed by clearDimensions", () => {
+test("pair rows are pruned with their hours and are not kept anywhere else", () => {
   const store = openStore(":memory:");
   store.analytics.recordHourly([{ bucket: "2020-01-01T10", dimension: "x:path:os", key: `/${S}Linux` }]);
-  assert.equal(store.analytics.rollupAndPrune(30).rolledUp, 1);
-  assert.equal(store.analytics.clearDimensions(["x:path:os"]), 1);
+  assert.equal(store.analytics.rollupAndPrune(30).pruned, 1);
+  assert.equal(store.analytics.clearDimensions(["x:path:os"]), 0);
 });

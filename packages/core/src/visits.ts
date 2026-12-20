@@ -207,9 +207,9 @@ export function hasObjection(header: (name: string) => string | undefined): bool
 export const isDwellBucket = (k: string): k is DwellBucket => (DWELL_BUCKETS as readonly string[]).includes(k);
 
 /**
- * One page or API request as the web app reports it to the server. It carries the
- * client address so the server can group requests in memory; the address is used
- * there and dropped, and nothing in this record is stored as it is.
+ * One page request, with the client already resolved by the server (see
+ * HitReport for what the web app sends). The address is used to group requests in
+ * memory and dropped; nothing in this record is stored as it is.
  */
 export interface HitRecord {
   method: string;
@@ -219,7 +219,7 @@ export interface HitRecord {
   ua: string;
   referrer: string;
   ip: string;
-  /** The request came through the CDN (it carried the CDN's ray header). */
+  /** The hop in front of the site's own proxy was the CDN. */
   viaCdn: boolean;
   /** Sec-Fetch-Mode and Sec-Fetch-Dest, when sent. */
   fetchMode?: string;
@@ -230,3 +230,17 @@ export interface HitRecord {
   /** DNT: 1, Sec-GPC: 1 or the opt-out cookie. */
   objection: boolean;
 }
+
+/**
+ * A page request as the web app reports it. The web app does not decide who the
+ * client is: it passes on the connection peer and the forwarding headers as it
+ * received them, and the server resolves the address from the one hop it can
+ * trust. A header the visitor can set must never become the client address.
+ */
+export type HitReport = Omit<HitRecord, "ip" | "viaCdn"> & {
+  /** The address that connected to the web app (the site's own proxy, in production). */
+  peer: string;
+  /** X-Forwarded-For and CF-Connecting-IP, verbatim. */
+  forwardedFor?: string;
+  cfConnectingIp?: string;
+};

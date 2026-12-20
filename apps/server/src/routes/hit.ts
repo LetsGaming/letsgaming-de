@@ -2,21 +2,23 @@
  * Page requests, reported by the web app after it answered them.
  *
  * The web app is the only caller: it presents the shared key, and a request
- * without it is refused before the body is read. The record carries the client
- * address so the visit assembler can group requests in memory; nothing here
- * stores or logs it.
+ * without it is refused. The report carries the connection peer and forwarding
+ * headers; the client address is resolved here from the one hop that cannot be
+ * forged (analytics/client.ts), used to group requests in memory, and neither
+ * stored nor logged.
  */
 
 import { timingSafeEqual } from "node:crypto";
-import type { HitRecord } from "@lg/core";
+import type { HitReport } from "@lg/core";
 import type { FastifyInstance } from "fastify";
+import type { ClientResolver } from "../analytics/client.js";
 import type { VisitAssembler } from "../analytics/visits.js";
 import type { ServerEnv } from "../env.js";
 import { badRequest, unauthorized } from "../errors.js";
 
 export const INGEST_KEY_HEADER = "x-lg-ingest-key";
 
-const MAX = { method: 16, path: 2048, ua: 512, referrer: 2048, ip: 64, fetch: 32 } as const;
+const MAX = { method: 16, path: 2048, ua: 512, referrer: 2048, ip: 64, forwarded: 512, fetch: 32 } as const;
 
 const text = (v: unknown, max: number): string | null => (typeof v === "string" ? v.slice(0, max) : null);
 
@@ -27,24 +29,27 @@ function sameKey(given: unknown, expected: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function parseHitRecord(body: unknown): HitRecord | null {
+export function parseHitReport(body: unknown): HitReport | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
   const method = text(b.method, MAX.method);
   const path = text(b.path, MAX.path);
   const ua = text(b.ua, MAX.ua);
-  const ip = text(b.ip, MAX.ip);
-  if (!method || !path || ua === null || !ip || typeof b.status !== "number" || !Number.isInteger(b.status)) return null;
+  const peer = text(b.peer, MAX.ip);
+  if (!method || !path || ua === null || !peer || typeof b.status !== "number" || !Number.isInteger(b.status)) return null;
   const fetchMode = text(b.fetchMode, MAX.fetch);
   const fetchDest = text(b.fetchDest, MAX.fetch);
+  const forwardedFor = text(b.forwardedFor, MAX.forwarded);
+  const cfConnectingIp = text(b.cfConnectingIp, MAX.ip);
   return {
     method: method.toUpperCase(),
     path,
     status: b.status,
     ua,
     referrer: text(b.referrer, MAX.referrer) ?? "",
-    ip,
-    viaCdn: b.viaCdn === true,
+    peer,
+    ...(forwardedFor ? { forwardedFor } : {}),
+    ...(cfConnectingIp ? { cfConnectingIp } : {}),
     ...(fetchMode ? { fetchMode } : {}),
     ...(fetchDest ? { fetchDest } : {}),
     prefetch: b.prefetch === true,
@@ -53,15 +58,23 @@ export function parseHitRecord(body: unknown): HitRecord | null {
   };
 }
 
-export function registerHitRoutes(app: FastifyInstance, env: ServerEnv, visits: VisitAssembler): void {
+export function registerHitRoutes(
+  app: FastifyInstance,
+  env: ServerEnv,
+  visits: VisitAssembler,
+  resolveClient: ClientResolver,
+): void {
   const key = env.analyticsIngestKey;
   if (!key) return;
 
-  app.post("/internal/hit", async (req, reply) => {
+  // One call per page request: keep it out of the request log unless it fails.
+  app.post("/internal/hit", { logLevel: "warn" }, async (req, reply) => {
     if (!sameKey(req.headers[INGEST_KEY_HEADER], key)) throw unauthorized("Unknown caller.");
-    const record = parseHitRecord(req.body);
-    if (!record) throw badRequest("Malformed hit record.");
-    visits.hit(record);
+    const report = parseHitReport(req.body);
+    if (!report) throw badRequest("Malformed hit record.");
+    const { peer, forwardedFor, cfConnectingIp, ...rest } = report;
+    // The web app forwards what it received; who the client is gets decided here.
+    visits.hit({ ...rest, ...resolveClient({ peer, forwardedFor, cfConnectingIp }) });
     return reply.code(204).send();
   });
 }

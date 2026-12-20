@@ -38,7 +38,7 @@ export const CRAWLER_OPERATORS: readonly CrawlerOperator[] = [
   },
 ];
 
-interface Range {
+export interface Range {
   /** 4 or 6: the two families are never compared with each other. */
   family: 4 | 6;
   base: bigint;

@@ -1,7 +1,7 @@
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import type { Store } from "@lg/db";
 import type { ServerEnv } from "./env.js";
 import { registerErrorHandler } from "./errors.js";
@@ -26,12 +26,18 @@ import { registerTrackRoutes } from "./routes/track.js";
 import { registerHitRoutes } from "./routes/hit.js";
 import { createVisitAssembler, type VisitAssembler } from "./analytics/visits.js";
 import { hostnameOf } from "./analytics/normalize.js";
+import { createClientResolver } from "./analytics/client.js";
 
 /** How often idle visits are closed and written as counters. */
 const VISIT_SWEEP_MS = 60_000;
 
 /** Public API routes whose requests say something about a visit. */
 const VISIT_API = /^\/api\/(?!cms\b|pulse\b)/;
+
+function headerOf(req: FastifyRequest, name: string): string | undefined {
+  const v = req.headers[name];
+  return Array.isArray(v) ? v[0] : v;
+}
 
 function ownHostOf(env: ServerEnv): string | undefined {
   if (env.analyticsOwnHost) return env.analyticsOwnHost;
@@ -125,6 +131,13 @@ export async function buildApp(
       expectCdn: env.analyticsExpectCdn,
       ...(deps.verifyCrawler ? { verify: deps.verifyCrawler } : {}),
     });
+  const resolveClient = createClientResolver({ trustProxy: env.trustProxy });
+  const clientOf = (req: FastifyRequest) =>
+    resolveClient({
+      peer: req.socket.remoteAddress ?? "",
+      forwardedFor: headerOf(req, "x-forwarded-for"),
+      cfConnectingIp: headerOf(req, "cf-connecting-ip"),
+    });
   const sweep = setInterval(() => visits.sweep(), VISIT_SWEEP_MS);
   sweep.unref();
   // Open visits exist only in memory, so shutdown is the last chance to count them.
@@ -135,7 +148,7 @@ export async function buildApp(
   app.addHook("onResponse", async (req, reply) => {
     if (!VISIT_API.test(req.url)) return;
     visits.api({
-      ip: req.ip,
+      ip: clientOf(req).ip,
       ua: req.headers["user-agent"] ?? "",
       method: req.method,
       path: req.url,
@@ -145,8 +158,8 @@ export async function buildApp(
 
   registerHealthRoutes(app, store);
   registerReadRoutes(app, store, env);
-  registerTrackRoutes(app, store, env, visits);
-  registerHitRoutes(app, env, visits);
+  registerTrackRoutes(app, store, env, visits, (req) => clientOf(req).ip);
+  registerHitRoutes(app, env, visits, resolveClient);
   registerContactRoutes(app, env);
   registerGuestbookRoutes(app, store);
   registerReactionRoutes(app, store);
