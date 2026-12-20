@@ -138,3 +138,22 @@ export function rollupAll(store: Store, now = new Date()): { hour: number; day: 
   const caught = catchUp(store, now);
   return { hour: swept.hour + caught.hour, day: swept.day + caught.day };
 }
+
+/**
+ * Recompute the stored buckets that counters were just written into.
+ *
+ * A visit is written when it closes, into the hour and day it started in. By
+ * then that hour, or after midnight that day, may already be summarised, and
+ * readers trust a stored bucket until a job recomputes it. Buckets from the
+ * rollup state's "through" on are read live and need nothing.
+ */
+export function refreshStoredBuckets(store: Store, hourBuckets: Iterable<string>): void {
+  const hourThrough = store.analytics.getRollupState("hour")?.through;
+  const dayThrough = store.analytics.getRollupState("day")?.through;
+  const days = new Set<string>();
+  for (const bucket of new Set(hourBuckets)) {
+    if (hourThrough && bucket < hourThrough) store.analytics.materialize("hour", bucket);
+    days.add(bucketDay(bucket, ROLLUP_TIME_ZONE));
+  }
+  for (const day of days) if (dayThrough && day < dayThrough) store.analytics.materialize("day", day);
+}

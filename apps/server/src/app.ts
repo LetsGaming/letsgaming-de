@@ -28,6 +28,7 @@ import { registerHitRoutes } from "./routes/hit.js";
 import { createVisitAssembler, type VisitAssembler } from "./analytics/visits.js";
 import { hostnameOf } from "./analytics/normalize.js";
 import { createClientResolver } from "./analytics/client.js";
+import { refreshStoredBuckets } from "./analytics/rollup.js";
 
 /** How often idle visits are closed and written as counters. */
 const VISIT_SWEEP_MS = 60_000;
@@ -127,7 +128,10 @@ export async function buildApp(
   const visits =
     deps.visits ??
     createVisitAssembler({
-      record: (hits) => store.analytics.recordHourly(hits),
+      record: (hits) => {
+        store.analytics.recordHourly(hits);
+        refreshStoredBuckets(store, hits.map((h) => h.bucket));
+      },
       ...(ownHost ? { ownHost } : {}),
       expectCdn: env.analyticsExpectCdn,
       ...(env.analyticsVisitIdleMs ? { idleMs: env.analyticsVisitIdleMs } : {}),
