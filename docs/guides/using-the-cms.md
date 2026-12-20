@@ -42,7 +42,7 @@ it like this:
 | Widgets | Listening | How many rows the Listening lists show, before "show more" and at most. |
 | Widgets | Played | The same, for the Played lists, a separate setting, so the two can differ. |
 | Community | Guestbook | Approve, reject, or delete visitor entries (nothing is public until you approve it). |
-| Insights | Analytics | Anonymous traffic and engagement. No cookies, no IPs, nothing personal. |
+| Insights | Analytics | Anonymous visit counts and engagement. No tracking cookies, no stored addresses, nothing personal. |
 
 Projects and activity are not editable, because they come straight from GitHub.
 The Projects and Featured sections show your pinned repositories first, then your
@@ -70,65 +70,59 @@ can't leave an area empty. Changes take effect on the next page load.
 
 ## Reading the analytics dashboard
 
-Five headline tiles across the top, each showing a total for the window, how it
+The screen counts **visits**, not requests. A visit is one client's run of page
+requests with no gap longer than 30 minutes. The server decides how sure it is
+that a person made each visit and files it in one of five classes. The figures
+that describe people count the two human classes, so they are **estimates**
+(marked "estimate" on screen).
+
+Four headline tiles sit across the top. Each shows a total for the window, how it
 compares with the window before it (computed by the server over an equal-length,
-non-overlapping window), and a small trend line. They say what they count
-underneath, because the two sources behind them differ:
+non-overlapping window), and a small trend line:
 
-- **Page views**: requests from browser-like clients in the web server's log.
-  Bots and scanners are counted separately and never as people. Clients without
-  JavaScript are still in here.
-- **Confirmed visits**: page loads whose script reported real engagement (a scroll
-  to 25 percent, a section seen, 5 seconds visible, or a click). A bare load is not
-  a visit. Before the first confirmation was ever recorded the tile reads "Not
-  measured", not 0.
-- **Beacon coverage**: script loads divided by page views. The rest are views no
-  script reported on.
-- **Sections per visit**: the average number of page sections seen per completed
-  visit.
-- **Median visit length**: the middle visit length, estimated from coarse time
-  buckets.
+- **Human visits**: visits with high confidence or likely human.
+- **Visitors**: the sum of the daily estimates of distinct visitors. One person on
+  two devices counts twice. A visitor cannot be followed from one day to the next.
+- **Pages per visit**: pages a human visit read, on average.
+- **Engaged share**: the share of human visits in which the page reported
+  interaction (scroll, click, a section seen, visible time).
 
-Below the chart three cards explain the numbers:
+Below the chart, the cards explain the numbers:
 
-- **Section flow** lists the page's module sections in page order: how many loads
-  saw each, which one visitors enter and leave on, where focus moves next, how long
-  they stay, plus modules per visit and scroll depth per page.
-- **Traffic quality** is the funnel from requests to confirmed and completed
-  visits, the confirmation rate, and why requests were excluded. A "How a visit is
-  confirmed" note sits inside it. See
-  [operations/analytics-ingestion](../operations/analytics-ingestion.md#reading-the-traffic-quality-card).
-- **Sources** is page views by where they came from: search, social, campaign,
-  referral, direct.
+- **Who is visiting** splits visits into human, unknown and automated, lists the
+  automated families (a crawler is verified, declared or likely) and shows the
+  reasons behind each class. Unknown visits have no evidence either way and are
+  added to neither side.
+- **Where visitors come from** is by category (search, social, campaign, referral,
+  direct) and by referring site.
+- **Pages** shows views, entries, exits and the next pages for each page, with the
+  in-page script's active time and scroll depth where it has them.
+- **Journeys** lists the most frequent page-to-page moves.
+- **Goals** shows how often a visit ended in a contact message, a guestbook entry,
+  a wave or an outbound click, and where those visitors came from.
+- **Devices** and **When visitors come** show device, browser, OS, screen size and
+  a weekday and hour heatmap.
 
-A note appears above the tiles when a time zone other than Europe/Berlin is
-selected: its day columns are rebuilt from hourly data and are approximate.
+Visits are written when they close, 30 minutes after the last request, so the
+screen trails real time by up to half an hour. Short notes under the cards say when
+a window is not measured, only partly measured, or not comparable with the one
+before. A note also appears when a time zone other than Europe/Berlin is selected:
+its day columns are rebuilt from hourly data and are approximate.
 
-**Local / UTC** switches which clock the chart is read in. Local is the default
-and is almost always what you want: on UTC, an evening's traffic in Germany
-lands on the previous day's column. Switching re-groups the data, so it reloads.
+Counts from before visits existed are in a separate view titled "requests, old method".
+They are requests under the old definitions and are never added to the new figures.
 
-Hover anywhere on the chart for a breakdown of that hour or day. Click a legend
-entry to mute that series. **Show data table** gives you the same numbers as text
-you can read or copy, and is also what a screen reader gets.
-
-**The graph and the tables below it are one screen.** Click a column to drill the
-lists into that hour or day. The marker stays put, and everything under the
-chart describes just that slice, which is how you find out what a spike was. The
-chart keeps showing the whole range so you can click somewhere else.
-
-The cards also follow the metric you've selected: **Bots** or **Probes** shows
-the machine cards, **Page views** shows paths, referrers, browsers, OS and
-devices, and the engagement metrics show the engagement lists. A bar above the
-cards always says what's being shown, with **Clear selection**, **Show all
-cards** and **Reset to default**. You can't clear a filter you didn't know was
-on, so the default state is stated rather than implied.
-
-Note that changing the range or the clock clears a selected bucket: a new axis
-may not contain it, and a stale slice under a changed chart is worse than none.
+Settings has a **Local / UTC** switch for the clock the chart is read in. Local is
+the default and is almost always what you want: on UTC, an evening's traffic in
+Germany lands on the previous day's column. **Show data table** under the chart
+gives you the same numbers as text you can read or copy, and is also what a screen
+reader gets.
 
 Clearing a range asks for confirmation and then tells you how many rows it
 removed. There is no undo.
+
+How the classes work, and how to turn visit measurement on, is in
+[operations/analytics](../operations/analytics.md).
 
 ## Working with images and files
 

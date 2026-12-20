@@ -64,7 +64,7 @@ tags:
   - name: Contact
     description: Contact relay to email. Stores nothing.
   - name: Engagement
-    description: Cookieless, aggregate-only engagement beacons.
+    description: Events from the in-page script, stored as counters only.
   - name: Health
     description: Liveness and last-sync probe.
   - name: Internal
@@ -462,13 +462,15 @@ paths:
   /api/pulse:
     post:
       tags: [Engagement]
-      summary: Cookieless engagement beacon
+      summary: In-page script events
       description: |
         Accepts a small batch of **anonymous, already-bucketed** engagement events
         (`navigator.sendBeacon`, usually `text/plain` to avoid a CORS preflight). Each event is
         validated against the shared vocabulary and the live nav, then folded into aggregate
-        hourly counters. No cookie, no identifier, no raw rows, no client timestamps — the day is
-        assigned server-side. Returns `204` with no body.
+        hourly counters, and attached in memory to the open visit of the same client as
+        evidence. No cookie is set, the payload has no identifier, no event rows are stored, and
+        the time bucket is assigned server-side. A request with `DNT: 1`, `Sec-GPC: 1` or the
+        opt-out cookie is answered and dropped. Returns `204` with no body.
       security: []
       requestBody:
         required: true
@@ -486,7 +488,7 @@ paths:
         "400":
           description: Unparseable body or missing `events` array.
         "429":
-          description: Per-IP beacon rate limit exceeded.
+          description: Per-IP rate limit exceeded.
 
   /internal/hit:
     post:
@@ -1478,10 +1480,9 @@ paths:
       tags: [CMS · Analytics]
       summary: Clear analytics
       description: |
-        Deletes aggregate analytics for a named range. Windowed ranges delete hour-bucketed
-        engagement counters; `all` also wipes the log-derived day stats. The stored rollups of the
-        cleared range are removed too and re-derived from whatever hourly rows remain. The deletion
-        is made durable by advancing a watermark so a rotated access log is not re-ingested.
+        Deletes analytics counters for a named range. Windowed ranges delete the hour rows in
+        the window; `all` deletes everything, including the legacy day table. The stored rollups
+        of the cleared range are removed too and re-derived from whatever hourly rows remain.
       requestBody:
         required: true
         content:

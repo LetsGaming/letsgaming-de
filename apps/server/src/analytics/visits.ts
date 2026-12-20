@@ -69,6 +69,8 @@ export interface VisitAssemblerOptions {
   expectCdn?: boolean;
   /** True or false when the operator of a declared crawler publishes its addresses, null when not. */
   verify?: (ua: string, ip: string) => boolean | null;
+  /** How long a visit stays open without a request. Defaults to VISIT_IDLE_MS. */
+  idleMs?: number;
   /** The area id served at `/` (the first nav entry). Defaults to the launch home area. */
   homeArea?: () => string;
   now?: () => number;
@@ -128,6 +130,7 @@ export interface VisitAssembler {
 
 export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssembler {
   const now = options.now ?? Date.now;
+  const idleMs = options.idleMs ?? VISIT_IDLE_MS;
   const open = new Map<string, OpenVisit>();
   const countedVisitors = new Set<string>();
   let salt = randomBytes(32);
@@ -197,7 +200,7 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
   const live = (key: string): OpenVisit | undefined => {
     const visit = open.get(key);
     if (!visit) return undefined;
-    if (now() - visit.last > VISIT_IDLE_MS) {
+    if (now() - visit.last > idleMs) {
       close(key, visit);
       return undefined;
     }
@@ -327,7 +330,7 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
     sweep() {
       rotate();
       const t = now();
-      for (const [key, visit] of [...open]) if (t - visit.last > VISIT_IDLE_MS) close(key, visit);
+      for (const [key, visit] of [...open]) if (t - visit.last > idleMs) close(key, visit);
     },
 
     flush,

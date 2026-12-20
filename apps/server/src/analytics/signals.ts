@@ -16,7 +16,6 @@ const DECLARED_RULES = new Set(BOT_RULES.map((r) => r.id));
 
 export const HEADER_RULE = {
   noFetchMetadata: "hdr-no-fetch-metadata",
-  notNavigation: "hdr-not-navigation",
   noAcceptLanguage: "hdr-no-accept-language",
   notViaCdn: "not-via-cdn",
   rate: "rate-limit",
@@ -68,6 +67,11 @@ export function sendsFetchMetadata(ua: string): boolean {
   return safari !== null && safari >= 17;
 }
 
+function isSubresource(hit: HitRecord): boolean {
+  if (hit.fetchDest !== undefined && hit.fetchDest !== "document") return true;
+  return hit.fetchMode !== undefined && hit.fetchMode !== "navigate";
+}
+
 export interface SignalOptions {
   ownHost?: string;
   /** Production sits behind a CDN, so a page request without its header bypassed it. */
@@ -86,6 +90,11 @@ export function signalOf(hit: HitRecord, options: SignalOptions): RequestSignal 
   const base = { rule: verdict.rule, botReasons: [] as string[], navHeaders: false };
   if (verdict.class === "ignored" || hit.prefetch) return { ...base, kind: "ignored" };
   if (verdict.class === "probe") return { ...base, kind: "automated", botReasons: [verdict.rule] };
+  // A browser says what a request is for. Anything that is not a navigation to a
+  // document (a manifest, an icon, a fetch from a page) is a part of some page,
+  // not a page, and says nothing about who is visiting. Only what was asked for
+  // (a probe path, above) is judged on such a request.
+  if (isSubresource(hit)) return { ...base, kind: "ignored" };
   if (verdict.class === "bot") {
     return DECLARED_RULES.has(verdict.rule)
       ? { ...base, kind: "automated", declared: { family: verdict.family ?? "Other bot", rule: verdict.rule } }
@@ -94,11 +103,7 @@ export function signalOf(hit: HitRecord, options: SignalOptions): RequestSignal 
 
   const botReasons: string[] = [];
   if (options.expectCdn && !hit.viaCdn) botReasons.push(HEADER_RULE.notViaCdn);
-  if (hit.fetchMode === undefined) {
-    if (sendsFetchMetadata(hit.ua)) botReasons.push(HEADER_RULE.noFetchMetadata);
-  } else if (hit.fetchMode !== "navigate") {
-    botReasons.push(HEADER_RULE.notNavigation);
-  }
+  if (hit.fetchMode === undefined && sendsFetchMetadata(hit.ua)) botReasons.push(HEADER_RULE.noFetchMetadata);
   if (!hit.acceptLanguage) botReasons.push(HEADER_RULE.noAcceptLanguage);
 
   const navHeaders = hit.fetchMode === "navigate" && hit.fetchDest === "document" && hit.acceptLanguage;

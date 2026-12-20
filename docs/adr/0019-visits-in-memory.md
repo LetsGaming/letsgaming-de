@@ -78,8 +78,12 @@ cutover is omitted.
   visit, one person on two devices is two, a restart ends every open visit and can
   count a visitor twice that day. Returning visitors across days cannot be measured.
 - A page changed inside an open page (client-side navigation) is seen through the
-  site's own data request and through the script. With JavaScript on and the script
-  off, the data request alone carries it.
+  script and through the site's own data request. The site makes that request only
+  once per page load, so with the script off or blocked, only the first move inside
+  a visit is seen and the pages after it are missing from that visit.
+- The web app reports a request from two places: after a response, and when a
+  request ends in an error. A page that does not exist and a scanner's probe take
+  the second path.
 - Rebuilding history from a log is gone. A rule change applies to new traffic.
 - The header rules were written without real traffic to test against, because the
   old log never held those headers. Reasons are stored per rule so the thresholds

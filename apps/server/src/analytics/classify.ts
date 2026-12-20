@@ -1,15 +1,13 @@
 /**
- * One ordered rule table decides what every counted log line is.
+ * One ordered rule table decides what a single request is, from its path, method,
+ * status, user agent and referrer.
  *
- * First match wins, so the order below is the contract: ignored lines first (they
- * never reach a verdict), then probes by what was asked for, then bots by what
- * the request claims (method, user agent, referrer), then a not-found, then a
- * page view. Every rule has a stable `id`; the id is stored as the `exclusion`
- * dimension so a removed request stays explainable.
- *
- * Reads only method, path, query, status, user agent and referrer. Nothing here
- * can join two requests to the same visitor. The one rule that looks beyond a
- * single line, `burst-adjacent`, uses log timestamps alone (see burst.ts).
+ * First match wins, so the order below is the contract: ignored requests first
+ * (they never reach a verdict), then probes by what was asked for, then bots by
+ * what the request claims (method, user agent, referrer), then a not-found, then
+ * a page view. Every rule has a stable `id`. signals.ts adds what the request
+ * headers say, and the visit a request belongs to keeps the ids as the reasons
+ * for its class.
  */
 
 import {

@@ -1,6 +1,14 @@
 import { computed, onMounted, onUnmounted, ref, watch, type Ref } from "vue";
 import { AuthError } from "../lib/cms";
-import { CLEAR_RANGES, VIEW_RANGES, type AnalyticsReport, type ClearRangeId, type LegacyReport } from "@lg/core";
+import { type Autosave, bindAutosave } from "./useAutosave";
+import {
+  CLEAR_RANGES,
+  VIEW_RANGES,
+  type AnalyticsReport,
+  type ClearRangeId,
+  type LegacyReport,
+  type ReferrerRule,
+} from "@lg/core";
 
 /**
  * The analytics screen's data: which window is showing, the report for it, and the
@@ -82,12 +90,13 @@ export interface AnalyticsDeps {
   authed: { value: boolean };
   flash: (msg: string) => void;
   guarded: (fn: () => Promise<unknown>, ok?: string) => Promise<void>;
+  autosave: Autosave;
   /** The CMS hash's query string, and how to write it. */
   params: Ref<URLSearchParams>;
   setParams: (next: URLSearchParams, push?: boolean) => void;
 }
 
-export function useAnalytics({ tab, cms, authed, flash, guarded, params, setParams }: AnalyticsDeps) {
+export function useAnalytics({ tab, cms, authed, flash, guarded, autosave, params, setParams }: AnalyticsDeps) {
   const analytics = ref<AnalyticsReport | null>(null);
 
   // Decoded synchronously: the first load fires from useCmsNav's onMounted, which
@@ -143,6 +152,12 @@ export function useAnalytics({ tab, cms, authed, flash, guarded, params, setPara
       if (id !== reqId) return;
       analytics.value = result;
       pollFailing.value = false;
+      // Load the stored rules into the editor unless the owner is mid-edit: a background
+      // poll must not clobber half-typed rules, and a save must never start from a partial list.
+      if (!autosave.hasUnsaved() && !referrerRules.value.some((r) => !r.match || !r.label)) {
+        referrerRules.value = result.referrerRules.map((r) => ({ ...r }));
+        confirmRules();
+      }
       analyticsAt.value = Date.now();
     } catch (e) {
       if (id !== reqId) return;
@@ -157,6 +172,32 @@ export function useAnalytics({ tab, cms, authed, flash, guarded, params, setPara
     } finally {
       if (id === reqId && !opts.quiet) loadingA.value = false;
     }
+  }
+
+  /**
+   * The owner's custom referrer rules, edited next to the sources they rename.
+   * Saving refetches the report: the grouping happens on the server at read time,
+   * so a new rule also relabels traffic that arrived before it existed.
+   */
+  const referrerRules = ref<ReferrerRule[]>([]);
+
+  /** Only complete rules are sent; a half-typed row stays local until it has both fields. */
+  const confirmRules = bindAutosave(autosave, {
+    path: "referrer-rules",
+    label: "Edit referrer rules",
+    source: () => ({
+      rules: referrerRules.value
+        .filter((r) => r.match.trim() && r.label.trim())
+        .map((r) => ({ match: r.match.trim(), label: r.label.trim() })),
+    }),
+    after: () => void loadAnalytics({ quiet: true }),
+  });
+
+  function addReferrerRule() {
+    referrerRules.value.push({ match: "", label: "" });
+  }
+  function removeReferrerRule(i: number) {
+    referrerRules.value.splice(i, 1);
   }
 
   // The old request-based view. Fetched only while open, never polled.
@@ -308,5 +349,8 @@ export function useAnalytics({ tab, cms, authed, flash, guarded, params, setPara
     legacyFailed,
     loadLegacy,
     setLegacyOpen,
+    referrerRules,
+    addReferrerRule,
+    removeReferrerRule,
   };
 }

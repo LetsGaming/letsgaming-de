@@ -3,6 +3,7 @@ import { computed } from "vue";
 import type { AnalyticsReport } from "@lg/core";
 import { sourceLabel } from "../../../lib/analytics-view";
 import AnalyticsCard from "../AnalyticsCard.vue";
+import ReferrerRules from "./ReferrerRules.vue";
 
 const props = defineProps<{ report: AnalyticsReport }>();
 
@@ -28,6 +29,10 @@ const rows = computed(() => props.report.sources.rows.map((r) => ({ key: r.key, 
         :total="report.sources.total"
         empty="No referring sites in this range. Direct visits have none."
       />
+    </details>
+    <details class="more">
+      <summary>Name a source</summary>
+      <ReferrerRules />
     </details>
   </AnalyticsCard>
 </template>

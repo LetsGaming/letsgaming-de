@@ -324,7 +324,7 @@ const HUMAN_HOURS: readonly (readonly [number, number])[] = [
   [18, 7], [19, 8], [20, 9], [21, 9], [22, 7], [23, 4], [0, 2], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1],
 ];
 const SEARCH_HOSTS = ["www.google.com", "www.google.com", "www.google.com", "duckduckgo.com", "www.bing.com"] as const;
-const AUTOMATION_REASONS = ["probe-wordpress", "probe-env-file", "hdr-no-fetch-metadata", "hdr-no-accept-language"] as const;
+const AUTOMATION_REASONS = ["probe-wordpress", "probe-secrets-dotfile", "hdr-no-fetch-metadata", "hdr-no-accept-language"] as const;
 const projects = ["plantcare-tracker", "LED-Controller-Websocket", "homelab"];
 
 function pagesOfVisit(): string[] {
@@ -431,9 +431,9 @@ function seedVisitModel(hits: Hits, today: string, now: number): { human: number
       const kind = weighted([["search", 30], ["ai", 20], ["other", 50]] as const);
       const verdict = classifyVisit(
         kind === "search"
-          ? { declared: { family: BOT_FAMILY.search, rule: "ua-googlebot" }, verified: true, botReasons: [], navHeaders: false, scriptRan: false, interacted: false }
+          ? { declared: { family: BOT_FAMILY.search, rule: "ua-search-engine" }, verified: true, botReasons: [], navHeaders: false, scriptRan: false, interacted: false }
           : kind === "ai"
-            ? { declared: { family: BOT_FAMILY.ai, rule: "ua-gptbot" }, verified: null, botReasons: [], navHeaders: false, scriptRan: false, interacted: false }
+            ? { declared: { family: BOT_FAMILY.ai, rule: "ua-ai-crawler" }, verified: null, botReasons: [], navHeaders: false, scriptRan: false, interacted: false }
             : { botReasons: [pick(AUTOMATION_REASONS), ...(rand() < 0.4 ? [pick(AUTOMATION_REASONS)] : [])], navHeaders: false, scriptRan: false, interacted: false },
       );
       record(ms, { ...blank, verdict }, int(1, 5));

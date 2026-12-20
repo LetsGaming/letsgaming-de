@@ -119,7 +119,7 @@ checkout: `pnpm --filter @lg/core build`.
 - Playbooks for adding a data source, a module, or a nav node live in
   [`docs/guides/extending.md`](./docs/guides/extending.md) — each is meant to
   be a small, local change.
-- Privacy is a design constraint, not an afterthought: no cookies/identifiers
-  in analytics, contact relays to email and stores nothing, IP is dropped at
-  parse time. See [`docs/concepts/analytics-and-privacy.md`](./docs/concepts/analytics-and-privacy.md)
+- Privacy is a design constraint, not an afterthought: no tracking cookies or
+  stored identifiers in analytics, contact relays to email and stores nothing,
+  the client address is processed in memory only and never stored. See [`docs/concepts/analytics-and-privacy.md`](./docs/concepts/analytics-and-privacy.md)
   before touching anything in `apps/server/src/analytics` or the contact route.

@@ -80,6 +80,25 @@ test("interaction reported by the page makes the visit high confidence and recor
   assert.deepEqual(keys("v_goal").sort(), ["contact", "outbound"], "a rejected submit is not a goal");
 });
 
+test("a page's own side requests neither count as pages nor taint the visit", () => {
+  const { assembler, count, keys } = setup();
+  assembler.hit(browser({ path: "/about" }));
+  assembler.hit(browser({ path: "/site.webmanifest", fetchMode: "cors", fetchDest: "manifest", referrer: "http://letsgaming.de/about" }));
+  assembler.hit(browser({ path: "/md/some-post", fetchMode: "cors", fetchDest: "empty" }));
+  assembler.hit(browser({ path: "/embedded", fetchMode: "nested-navigate", fetchDest: "iframe" }));
+  assembler.flush();
+  assert.equal(count("v_class", "likely"), 1);
+  assert.deepEqual(keys("v_page"), ["/about"]);
+  assert.equal(count("req", "likely"), 1);
+});
+
+test("a probe is a probe whatever the request says it is for", () => {
+  const { assembler, count } = setup();
+  assembler.hit(browser({ path: "/wp-login.php", status: 404, fetchMode: "cors", fetchDest: "empty" }));
+  assembler.flush();
+  assert.equal(count("v_class", "likely_auto"), 1);
+});
+
 test("a browser without JavaScript still counts", () => {
   const { assembler, count } = setup();
   assembler.hit(browser({ path: "/about" }));

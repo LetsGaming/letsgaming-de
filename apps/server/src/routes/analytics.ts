@@ -152,7 +152,7 @@ export function registerAnalyticsRoutes(app: FastifyInstance, store: Store, env:
   });
 
   // Clear a range. Fine-grained ranges target engagement (hour-bucketed);
-  // "all" also wipes the log-derived day stats.
+  // "all" also empties the legacy day table.
   //
   // The window comes from CLEAR_RANGES, which the CMS's buttons are built from
   // too. It used to be a switch that re-derived each window by hand (`back(72)`
