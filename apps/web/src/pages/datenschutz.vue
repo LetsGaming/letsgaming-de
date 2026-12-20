@@ -64,8 +64,9 @@ useSeo({
     </p>
     <p>
       Der vorgelagerte Webserver (Reverse-Proxy) kann zur Fehlersuche und zur Abwehr von
-      Angriffen Zugriffsprotokolle führen. Bei Zugriffen über Cloudflare (siehe unten)
-      enthalten diese die Adresse des Cloudflare-Servers, nicht Ihre eigene.
+      Angriffen Zugriffsprotokolle führen. Diese können Ihre IP-Adresse, die aufgerufene
+      Adresse, den Referrer und die Browser-Kennung enthalten. Rechtsgrundlage ist auch hier
+      Art. 6 Abs. 1 lit. f DSGVO (sicherer Betrieb der Seite).
     </p>
 
     <h2>Messung im Browser (ohne Cookies)</h2>
