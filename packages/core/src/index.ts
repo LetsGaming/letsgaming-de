@@ -13,6 +13,7 @@ export * from "./ia.js";
 export * from "./format.js";
 export * from "./engagement.js";
 export * from "./visit-model.js";
+export * from "./visits.js";
 export * from "./analytics-pairs.js";
 export * from "./chart.js";
 export * from "./traffic-source.js";

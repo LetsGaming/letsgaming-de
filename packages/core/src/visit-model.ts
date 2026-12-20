@@ -16,6 +16,7 @@
  */
 
 import { DWELL_BUCKETS, SESSION_TAB_BUCKETS, type DwellBucket } from "./engagement.js";
+import { VISIT_CLASSES } from "./visits.js";
 
 /** `n / d`, or null when there is nothing to divide by (never a fake 0). */
 export function ratio(n: number, d: number): number | null {
@@ -88,10 +89,16 @@ export const SUMMARY_DIMENSIONS = [
   "tab",
   "module",
   "session_modules",
+  "v_class",
+  "v_page",
+  "v_goal",
+  "visitors",
 ] as const;
 
 const SESSION_MODULE_METRICS = ["sm_1", "sm_2", "sm_3", "sm_4"] as const;
 const SESSION_DWELL_METRICS = ["sd_0", "sd_1", "sd_2", "sd_3", "sd_4", "sd_5", "sd_6"] as const;
+/** One figure per visit class, in VISIT_CLASSES order. */
+const VISIT_CLASS_METRICS = ["v_high", "v_likely", "v_unknown", "v_likely_auto", "v_auto"] as const;
 
 /**
  * Every additive per-bucket figure the store keeps in `analytics_summary`.
@@ -110,6 +117,10 @@ export const SUMMARY_METRICS = [
   "modules_seen",
   ...SESSION_MODULE_METRICS,
   ...SESSION_DWELL_METRICS,
+  ...VISIT_CLASS_METRICS,
+  "visitors",
+  "human_pages",
+  "goals",
 ] as const;
 export type SummaryMetric = (typeof SUMMARY_METRICS)[number];
 export type SummaryValues = Record<SummaryMetric, number>;
@@ -134,6 +145,9 @@ const SIMPLE_METRIC: Partial<Record<string, SummaryMetric>> = {
   click: "clicks",
   tab: "tabs",
   module: "modules_seen",
+  visitors: "visitors",
+  v_page: "human_pages",
+  v_goal: "goals",
 };
 
 /** Fold counter rows (any buckets, any dimensions) into one summary. */
@@ -148,6 +162,9 @@ export function summarize(rows: Iterable<{ dimension: string; key: string; count
     } else if (dimension === "session_dwell") {
       const i = (DWELL_BUCKETS as readonly string[]).indexOf(key);
       if (i >= 0) out[SESSION_DWELL_METRICS[i]!] += count;
+    } else if (dimension === "v_class") {
+      const i = (VISIT_CLASSES as readonly string[]).indexOf(key);
+      if (i >= 0) out[VISIT_CLASS_METRICS[i]!] += count;
     }
   }
   return out;
@@ -167,6 +184,27 @@ export function medianVisitSeconds(s: SummaryValues): number | null {
     counts[b] = s[SESSION_DWELL_METRICS[i]!];
   });
   return medianDwell(counts)?.seconds ?? null;
+}
+
+// ── visit figures ────────────────────────────────────────────────────────────
+
+/** Estimated human visits: high confidence plus likely human. Never includes `unknown`. */
+export function humanVisits(s: SummaryValues): number {
+  return s.v_high + s.v_likely;
+}
+
+export function automatedVisits(s: SummaryValues): number {
+  return s.v_likely_auto + s.v_auto;
+}
+
+/** Pages a human visit read, on average. Null with no human visits. */
+export function pagesPerVisit(s: SummaryValues): number | null {
+  return ratio(s.human_pages, humanVisits(s));
+}
+
+/** Share of human visits in which the page reported interaction. */
+export function engagedShare(s: SummaryValues): number | null {
+  return ratio(s.v_high, humanVisits(s));
 }
 
 // ── headline metrics ─────────────────────────────────────────────────────────
@@ -313,5 +351,6 @@ export function summaryMetricsOf(dimension: string): SummaryMetric[] {
   const out: SummaryMetric[] = simple ? [simple] : [];
   if (dimension === "session_modules") out.push(...SESSION_MODULE_METRICS);
   if (dimension === "session_dwell") out.push(...SESSION_DWELL_METRICS);
+  if (dimension === "v_class") out.push(...VISIT_CLASS_METRICS);
   return out;
 }
