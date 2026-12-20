@@ -37,6 +37,12 @@ const HOUR_MS = 3_600_000;
 /** Page requests a person does not make in one minute. */
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_PAGES = 30;
+/**
+ * Distinct visitors remembered per day. The set only has to tell "seen today"
+ * from "new", so past this size new visitors are no longer counted instead of
+ * the set growing with whatever a flood of forged clients sends.
+ */
+const MAX_COUNTED_VISITORS = 100_000;
 /** A single visit never writes more request counters than this. */
 const MAX_REQUEST_COUNTERS = 1000;
 
@@ -69,6 +75,8 @@ export interface VisitAssemblerOptions {
   expectCdn?: boolean;
   /** True or false when the operator of a declared crawler publishes its addresses, null when not. */
   verify?: (ua: string, ip: string) => boolean | null;
+  /** Upper bound of the per-day visitor set. Defaults to MAX_COUNTED_VISITORS. */
+  maxCountedVisitors?: number;
   /** How long a visit stays open without a request. Defaults to VISIT_IDLE_MS. */
   idleMs?: number;
   /** The area id served at `/` (the first nav entry). Defaults to the launch home area. */
@@ -176,7 +184,7 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
     });
     for (const c of counters) hits.push({ bucket: bucketFor(c.dimension, visit.first), dimension: c.dimension, key: c.key });
     for (let i = 0; i < requests; i++) hits.push({ bucket: hourBucket(visit.first), dimension: "req", key: verdict.class });
-    if (human && !countedVisitors.has(key)) {
+    if (human && !countedVisitors.has(key) && countedVisitors.size < (options.maxCountedVisitors ?? MAX_COUNTED_VISITORS)) {
       countedVisitors.add(key);
       hits.push({ bucket: dayGrainBucket(visit.first), dimension: "visitors", key: "all" });
     }

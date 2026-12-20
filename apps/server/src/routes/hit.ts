@@ -22,6 +22,25 @@ const MAX = { method: 16, path: 2048, ua: 512, referrer: 2048, ip: 64, forwarded
 
 const text = (v: unknown, max: number): string | null => (typeof v === "string" ? v.slice(0, max) : null);
 
+/** Hops of X-Forwarded-For that can matter: the proxy's own entry and the one before it. */
+const KEPT_HOPS = 2;
+
+/**
+ * The right end of a forwarded list. The trusted entries are the last ones, and
+ * the left end is whatever the visitor sent, so a long list is cut from the left
+ * and never from the right.
+ */
+function lastHops(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const hops = v
+    .slice(-MAX.forwarded)
+    .split(",")
+    .map((h) => h.trim().slice(0, MAX.ip))
+    .filter(Boolean)
+    .slice(-KEPT_HOPS);
+  return hops.length ? hops.join(", ") : null;
+}
+
 function sameKey(given: unknown, expected: string): boolean {
   if (typeof given !== "string") return false;
   const a = Buffer.from(given);
@@ -39,7 +58,7 @@ export function parseHitReport(body: unknown): HitReport | null {
   if (!method || !path || ua === null || !peer || typeof b.status !== "number" || !Number.isInteger(b.status)) return null;
   const fetchMode = text(b.fetchMode, MAX.fetch);
   const fetchDest = text(b.fetchDest, MAX.fetch);
-  const forwardedFor = text(b.forwardedFor, MAX.forwarded);
+  const forwardedFor = lastHops(b.forwardedFor);
   const cfConnectingIp = text(b.cfConnectingIp, MAX.ip);
   return {
     method: method.toUpperCase(),
