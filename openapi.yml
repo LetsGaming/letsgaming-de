@@ -64,9 +64,11 @@ tags:
   - name: Contact
     description: Contact relay to email. Stores nothing.
   - name: Engagement
-    description: Cookieless, aggregate-only engagement beacons.
+    description: Events from the in-page script, stored as counters only.
   - name: Health
     description: Liveness and last-sync probe.
+  - name: Internal
+    description: Server to server calls, authorized by a shared key. Not for browsers.
   - name: Auth
     description: GitHub OAuth session for the CMS.
   - name: CMS · Content
@@ -78,7 +80,7 @@ tags:
   - name: CMS · Guestbook
     description: Authenticated. Moderate the pending guestbook queue.
   - name: CMS · Analytics
-    description: Authenticated. Read and clear aggregate analytics.
+    description: Authenticated. Read the visit report and the legacy figures, and clear aggregate analytics.
   - name: CMS · Revisions
     description: Authenticated. Content history and restore.
   - name: CMS · Status
@@ -460,13 +462,15 @@ paths:
   /api/pulse:
     post:
       tags: [Engagement]
-      summary: Cookieless engagement beacon
+      summary: In-page script events
       description: |
         Accepts a small batch of **anonymous, already-bucketed** engagement events
         (`navigator.sendBeacon`, usually `text/plain` to avoid a CORS preflight). Each event is
         validated against the shared vocabulary and the live nav, then folded into aggregate
-        hourly counters. No cookie, no identifier, no raw rows, no client timestamps — the day is
-        assigned server-side. Returns `204` with no body.
+        hourly counters, and attached in memory to the open visit of the same client as
+        evidence. No cookie is set, the payload has no identifier, no event rows are stored, and
+        the time bucket is assigned server-side. A request with `DNT: 1`, `Sec-GPC: 1` or the
+        opt-out cookie is answered and dropped. Returns `204` with no body.
       security: []
       requestBody:
         required: true
@@ -484,7 +488,36 @@ paths:
         "400":
           description: Unparseable body or missing `events` array.
         "429":
-          description: Per-IP beacon rate limit exceeded.
+          description: Per-IP rate limit exceeded.
+
+  /internal/hit:
+    post:
+      tags: [Internal]
+      summary: Report a page request
+      description: |
+        Called by the web app once per page request it answered. The report carries the connection
+        peer and the forwarding headers as received; the client address is resolved on the server
+        from the one hop that cannot be forged, used to group requests into a visit in memory, and
+        neither stored nor logged. Only the shared key authorizes the call. The route is registered
+        only when `ANALYTICS_INGEST_KEY` is configured, and is not meant for browsers.
+      security: []
+      parameters:
+        - name: x-lg-ingest-key
+          in: header
+          required: true
+          description: The shared ingest key.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HitReport"
+      responses:
+        "204":
+          description: Accepted. No body.
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
 
   # ─────────────────────────────────── Auth ───────────────────────────────────
   /auth/github/login:
@@ -1382,227 +1415,63 @@ paths:
   /api/cms/analytics:
     get:
       tags: [CMS · Analytics]
-      summary: Aggregate analytics
+      summary: Analytics report
       description: |
-        Engagement (in-page script) and traffic (proxy access log) aggregates over a window.
+        One report that answers the owner's questions, built from **visit counters**: the server
+        groups the page requests the web app reports into visits, classifies each visit when it
+        closes, and stores only coarse counters. Every figure that describes people is an estimate:
+        it counts visits classified as `high` or `likely` human. `unknown` is never added to either
+        side, and automated classes are counted apart. Contract: `AnalyticsReport` in `@lg/core`.
 
-        Headline figures and lists come from materialized rollups: hour grain for ranges up to 72
-        hours, Europe/Berlin-day grain above, with the still-open bucket read live from the hourly
-        counters. A day range in any other `tz` is rebuilt from the hourly rows (about 90 days of
-        history) and flagged `range.approximateZone`. Dimension-filtered views also read the hourly
-        rows.
+        Figures come from materialized rollups: hour grain for ranges up to 72 hours, Europe/Berlin
+        day grain above, with the still-open bucket read live from the hourly counters. A day range
+        in any other `tz` is rebuilt from the hourly rows (about 90 days of history) and flagged
+        `range.approximateZone`. Counters that describe people (pages, sources, devices) exist at
+        day resolution only, so an hour range reads them over the local days it touches.
 
-        Every delta compares two windows of the same length that do not overlap: `range.previous`
-        ends the bucket before `range.from`. A day-unit range is whole local days (`hours` is
-        rounded up to days), so "7d" is seven columns whatever the time of day.
-
-        `pageviews` comes from the access log. `visits` counts **confirmed** visits: page loads
-        whose script reported real engagement (`visit` events). `completedVisits` counts visits
-        that reported their end. Confirmed visits exist only from the first `visit` event on;
-        before that `measured` is false and the 0 means "not measured". Nothing is inferred from
-        `session_dwell` for earlier periods. `paths` is grouped by first path segment, with
-        `children` listing the stored sub-paths of a group.
-
-        The `headline`, `quality`, `sections` and `sources` blocks are the visit model; see
-        their schemas. `secondPage` is deprecated in favour of `sections.sessionModules` and
-        `headline.sectionsPerVisit` and is removed after one release.
-
-        A `dim`/`key` filter narrows the other access-log lists (`paths`, `referrers`, `browsers`,
-        `os`, `devices`, `bots`, `probes`) through pair counters written at ingest. The script's
-        `engagement` lists cannot be cross-filtered and are named in `filtered.notFilterable`.
+        `range.previous` is the equal-length window right before; it is `null` when that window
+        starts before the first classified visit (`since`), and then every `previous` and
+        `deltaPct` is null and no comparison insight is produced. `measured` is false when the
+        window ends before `since`; `partial` is true when it starts before `since`.
+        Request counts from before the visit model are not part of this report: see
+        `/api/cms/analytics/legacy`.
       parameters:
-        - name: hours
-          in: query
-          required: false
-          description: Rolling window size in hours (default 720). Clamped to 1..9600 rather than rejected; a non-numeric value falls back to the default. Ignored when `from` and `to` are given.
-          schema: { type: integer }
-        - name: from
-          in: query
-          required: false
-          description: Custom range start, a local calendar day. Requires `to`; the span may not exceed 400 days.
-          schema: { type: string, format: date }
-        - name: to
-          in: query
-          required: false
-          description: Custom range end (inclusive), a local calendar day. Requires `from`.
-          schema: { type: string, format: date }
-        - name: tz
-          in: query
-          required: false
-          description: IANA time zone day buckets are expressed in. Defaults to the owner's zone.
-          schema: { type: string, example: Europe/Berlin }
-        - name: at
-          in: query
-          required: false
-          description: Narrow the lists (not the chart) to one bucket, `YYYY-MM-DD` or `YYYY-MM-DDTHH`.
-          schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T\d{2})?$' }
-        - name: dim
-          in: query
-          required: false
-          description: Dimension to filter by. Requires `key`.
-          schema:
-            type: string
-            enum: [path, referrer, browser, os, device, bot, probe, exclusion, traffic, source, tab, exit, transition, dwell, scroll, session_tabs, session_dwell, click, project, viewport, theme, visit, module, module_entry, module_dwell, module_flow, module_exit, session_modules]
-        - name: key
-          in: query
-          required: false
-          description: Display key to filter to (a referrer's grouped label, a path group such as `/docs` or one stored path, or the raw key). Requires `dim`.
-          schema: { type: string, maxLength: 200 }
+        - $ref: "#/components/parameters/AnalyticsHours"
+        - $ref: "#/components/parameters/AnalyticsFrom"
+        - $ref: "#/components/parameters/AnalyticsTo"
+        - $ref: "#/components/parameters/AnalyticsTz"
       responses:
         "200":
-          description: The analytics response (contract `AnalyticsResponse` in `@lg/core`).
+          description: The report (contract `AnalyticsReport` in `@lg/core`).
           content:
             application/json:
               schema:
-                type: object
-                description: "See `AnalyticsResponse` in `@lg/core` (`AnalyticsResponseFull` is what this route always sends)."
-                properties:
-                  range:
-                    type: object
-                    description: The window that was summarised.
-                    required: [from, to, hours, unit, timeZone, previous]
-                    properties:
-                      from: { type: string, description: "First bucket: a UTC hour (`YYYY-MM-DDTHH`) or a local day (`YYYY-MM-DD`)." }
-                      to: { type: string, description: Last bucket (inclusive), same format as `from`. }
-                      hours: { type: integer, description: Requested rolling length in hours (days * 24 for a custom range). }
-                      unit: { type: string, enum: [hour, day] }
-                      timeZone: { type: string, description: IANA zone day buckets are expressed in. }
-                      at: { type: string, description: Present when the lists were narrowed to one bucket. }
-                      previous:
-                        type: [object, "null"]
-                        description: The comparison window, same bucket count, ending the bucket before `from`. Null for a single selected bucket (`at`).
-                        required: [from, to]
-                        properties:
-                          from: { type: string }
-                          to: { type: string }
-                      approximateZone:
-                        type: boolean
-                        description: Present and true when day buckets in a zone other than Europe/Berlin were rebuilt from hourly rows (retention bound, approximate).
-                  visits:
-                    allOf:
-                      - { $ref: "#/components/schemas/TrafficFigure" }
-                      - type: object
-                        required: [measured]
-                        properties:
-                          measured:
-                            type: boolean
-                            description: False when the window ends before the first `visit` event ever recorded; `total` 0 then means "not measured".
-                    description: "Confirmed visits (`source: script`)."
-                  completedVisits:
-                    allOf:
-                      - { $ref: "#/components/schemas/TrafficFigure" }
-                    description: Visits whose tab reported its end (`session_dwell`).
-                  pageviews: { $ref: "#/components/schemas/TrafficFigure" }
-                  previous:
-                    type: object
-                    description: Metric totals over the previous window; absent when it predates any data.
-                    properties:
-                      pageviews: { type: integer }
-                      sections: { type: integer }
-                      clicks: { type: integer }
-                      visitLength: { type: integer }
-                      bots: { type: integer }
-                      probes: { type: integer }
-                  chart:
-                    type: object
-                    description: Stacked composition over time per metric; each series is a list of `{ bucket, key, count }` points.
-                    required: [unit, pageviews, sections, clicks, visitLength, bots, probes]
-                    properties:
-                      unit: { type: string, enum: [hour, day] }
-                      pageviews: { type: array, items: { $ref: "#/components/schemas/AnalyticsPoint" } }
-                      sections: { type: array, items: { $ref: "#/components/schemas/AnalyticsPoint" } }
-                      clicks: { type: array, items: { $ref: "#/components/schemas/AnalyticsPoint" } }
-                      visitLength: { type: array, items: { $ref: "#/components/schemas/AnalyticsPoint" } }
-                      bots: { type: array, items: { $ref: "#/components/schemas/AnalyticsPoint" } }
-                      probes: { type: array, items: { $ref: "#/components/schemas/AnalyticsPoint" } }
-                  engagement:
-                    type: object
-                    description: Top lists of the in-page script's counters over the list window (the range, or the bucket given by `at`). Each value is a list of `{ key, count }`.
-                    additionalProperties:
-                      type: array
-                      items: { $ref: "#/components/schemas/AnalyticsRow" }
-                  headline:
-                    type: object
-                    description: The headline metrics, each with its server-computed delta and per-bucket series.
-                    required: [pageviews, confirmedVisits, loads, beaconCoverage, sectionsPerVisit, medianVisitSeconds, clicks, bots, probes]
-                    properties:
-                      pageviews: { $ref: "#/components/schemas/HeadlineMetric" }
-                      confirmedVisits: { $ref: "#/components/schemas/HeadlineMetric" }
-                      loads: { $ref: "#/components/schemas/HeadlineMetric" }
-                      beaconCoverage: { $ref: "#/components/schemas/HeadlineMetric" }
-                      sectionsPerVisit: { $ref: "#/components/schemas/HeadlineMetric" }
-                      medianVisitSeconds: { $ref: "#/components/schemas/HeadlineMetric" }
-                      clicks: { $ref: "#/components/schemas/HeadlineMetric" }
-                      bots: { $ref: "#/components/schemas/HeadlineMetric" }
-                      probes: { $ref: "#/components/schemas/HeadlineMetric" }
-                  quality: { $ref: "#/components/schemas/AnalyticsQuality" }
-                  sections: { $ref: "#/components/schemas/AnalyticsSections" }
-                  sources: { $ref: "#/components/schemas/AnalyticsSources" }
-                  secondPage:
-                    type: object
-                    deprecated: true
-                    description: |
-                      Deprecated; use `sections.sessionModules` and `headline.sectionsPerVisit`. Landing-page
-                      success metric over the same window. `visits` counts completed visits (one
-                      `session_tabs` beacon each), `reached` those that touched two or more sections,
-                      `rate` is `reached / visits` (0 to 1) or null when there are no visits.
-                    required: [visits, reached, rate, source]
-                    properties:
-                      visits: { type: integer }
-                      reached: { type: integer }
-                      rate: { type: [number, "null"] }
-                      source: { type: string, enum: [script] }
-                  metricSources:
-                    type: object
-                    description: Where each metric tile's number comes from.
-                    additionalProperties: { type: string, enum: [script, log] }
-                  paths:
-                    type: array
-                    items:
-                      type: object
-                      required: [key, count]
-                      properties:
-                        key: { type: string }
-                        count: { type: integer }
-                        children:
-                          type: array
-                          description: Stored sub-paths summed into this group; absent for a single path.
-                          items:
-                            type: object
-                            required: [key, count]
-                            properties:
-                              key: { type: string }
-                              count: { type: integer }
-                  filtered:
-                    type: object
-                    description: Present when `dim`/`key` is active.
-                    properties:
-                      dimension: { type: string }
-                      key: { type: string }
-                      series:
-                        type: array
-                        description: The filtered dimension's own counts over time, covering the full range.
-                        items:
-                          type: object
-                          required: [bucket, key, count]
-                          properties:
-                            bucket: { type: string, description: "Time bucket, an hour (`YYYY-MM-DDTHH`) or a local day (`YYYY-MM-DD`) depending on `range.unit`." }
-                            key: { type: string }
-                            count: { type: integer }
-                      total: { type: integer }
-                      previous: { type: [integer, "null"] }
-                      narrowed:
-                        type: array
-                        description: Top-level lists narrowed by the filter.
-                        items: { type: string }
-                      notFilterable:
-                        type: array
-                        description: Lists left whole because their source cannot be crossed with the filter.
-                        items:
-                          type: object
-                          properties:
-                            card: { type: string }
-                            source: { type: string, enum: [script, log] }
+                $ref: "#/components/schemas/AnalyticsReport"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/cms/analytics/legacy:
+    get:
+      tags: [CMS · Analytics]
+      summary: Analytics before the visit model
+      description: |
+        The request-based figures the site counted before visits existed: page views, bots and
+        probes per bucket, plus the top paths and referrers, under the old definitions. Reads the
+        same range parameters as `/api/cms/analytics`. `until` is the first hour the visit model
+        measured; the old counters may overlap it for a while. These numbers are never mixed into
+        the human figures of the report. Contract: `LegacyReport` in `@lg/core`.
+      parameters:
+        - $ref: "#/components/parameters/AnalyticsHours"
+        - $ref: "#/components/parameters/AnalyticsFrom"
+        - $ref: "#/components/parameters/AnalyticsTo"
+        - $ref: "#/components/parameters/AnalyticsTz"
+      responses:
+        "200":
+          description: The legacy report (contract `LegacyReport` in `@lg/core`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegacyReport"
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
@@ -1611,10 +1480,9 @@ paths:
       tags: [CMS · Analytics]
       summary: Clear analytics
       description: |
-        Deletes aggregate analytics for a named range. Windowed ranges delete hour-bucketed
-        engagement counters; `all` also wipes the log-derived day stats. The stored rollups of the
-        cleared range are removed too and re-derived from whatever hourly rows remain. The deletion
-        is made durable by advancing a watermark so a rotated access log is not re-ingested.
+        Deletes analytics counters for a named range. Windowed ranges delete the hour rows in
+        the window; `all` deletes everything, including the legacy day table. The stored rollups
+        of the cleared range are removed too and re-derived from whatever hourly rows remain.
       requestBody:
         required: true
         content:
@@ -1883,6 +1751,30 @@ components:
         the OAuth session for interactive use.
 
   parameters:
+    AnalyticsHours:
+      name: hours
+      in: query
+      required: false
+      description: Rolling window size in hours (default 720). Clamped to 1..9600 rather than rejected; a non-numeric value falls back to the default. Up to 72 hours the axis is in UTC hours, above in local days. Ignored when `from` and `to` are given.
+      schema: { type: integer }
+    AnalyticsFrom:
+      name: from
+      in: query
+      required: false
+      description: Custom range start, a local calendar day. Requires `to`; the span may not exceed 400 days.
+      schema: { type: string, format: date }
+    AnalyticsTo:
+      name: to
+      in: query
+      required: false
+      description: Custom range end (inclusive), a local calendar day. Requires `from`.
+      schema: { type: string, format: date }
+    AnalyticsTz:
+      name: tz
+      in: query
+      required: false
+      description: IANA time zone day buckets are expressed in. Defaults to the owner's zone; an unknown zone falls back to it.
+      schema: { type: string, example: Europe/Berlin }
     Locale:
       name: locale
       in: query
@@ -2324,6 +2216,280 @@ components:
         website:
           type: string
           description: Honeypot — real submissions leave this empty.
+
+    ReportMetric:
+      type: object
+      required: [total, previous, deltaPct, series]
+      properties:
+        total: { type: [number, "null"], description: Null when the figure is undefined for the window (a ratio with no denominator). }
+        previous: { type: [number, "null"], description: Same figure over the previous window. Null when not comparable. }
+        deltaPct: { type: [number, "null"], description: Percent change against `previous`; null when either side is missing or previous is 0. }
+        series: { type: array, items: { type: number }, description: One value per bucket of the range axis, oldest first. Undefined ratios are 0. }
+
+    ReportRange:
+      type: object
+      required: [from, to, unit, timeZone, hours, previous]
+      properties:
+        from: { type: string, description: "First bucket: a UTC hour (`YYYY-MM-DDTHH`) or a local day (`YYYY-MM-DD`)." }
+        to: { type: string, description: Last bucket (inclusive), same format as `from`. }
+        unit: { type: string, enum: [hour, day] }
+        timeZone: { type: string }
+        hours: { type: integer, description: Requested rolling length in hours (days * 24 for a custom range). }
+        previous:
+          type: [object, "null"]
+          description: The comparison window. Null when it starts before the first classified visit.
+          required: [from, to]
+          properties:
+            from: { type: string }
+            to: { type: string }
+        approximateZone: { const: true, description: Present when day buckets were rebuilt from hourly rows in a zone other than Europe/Berlin. }
+
+    AnalyticsReport:
+      type: object
+      description: |
+        The analytics dashboard's data (`AnalyticsReport` in `@lg/core`). Visit classes are
+        `high` and `likely` (estimated human), `unknown`, `likely_auto` and `auto`.
+      required: [range, since, measured, partial, headline, chart, traffic, automated, evidence, sources, referrers, referrerRules, pages, flows, goals, devices, visitLength, visitPages, when, script, insights, legacy]
+      properties:
+        range: { $ref: "#/components/schemas/ReportRange" }
+        since: { type: [string, "null"], description: UTC hour bucket of the first classified visit. Null when nothing was measured yet. }
+        measured: { type: boolean, description: False when the window ends before `since` (or there is no `since`). }
+        partial: { type: boolean, description: True when the window starts before `since`. }
+        headline:
+          type: object
+          required: [humanVisits, visitors, pagesPerVisit, engagedShare]
+          properties:
+            humanVisits: { $ref: "#/components/schemas/ReportMetric" }
+            visitors: { $ref: "#/components/schemas/ReportMetric" }
+            pagesPerVisit: { $ref: "#/components/schemas/ReportMetric" }
+            engagedShare: { $ref: "#/components/schemas/ReportMetric" }
+        chart:
+          type: object
+          description: Visits per bucket by class. The arrays align with `buckets`.
+          required: [buckets, high, likely, unknown, automated, anomalies]
+          properties:
+            buckets: { type: array, items: { type: string } }
+            high: { type: array, items: { type: integer } }
+            likely: { type: array, items: { type: integer } }
+            unknown: { type: array, items: { type: integer } }
+            automated: { type: array, items: { type: integer }, description: likely_auto plus auto. }
+            anomalies: { type: array, items: { type: string }, description: "Day buckets whose human visits stand more than three standard deviations above the other buckets (day unit, at least 7 buckets, at least 5 visits)." }
+        traffic:
+          type: object
+          required: [visits, requests]
+          properties:
+            visits:
+              type: object
+              required: [high, likely, unknown, likely_auto, auto]
+              properties:
+                high: { type: integer }
+                likely: { type: integer }
+                unknown: { type: integer }
+                likely_auto: { type: integer }
+                auto: { type: integer }
+            requests: { type: array, items: { $ref: "#/components/schemas/AnalyticsRow" }, description: Requests by class key, including `objection` and `no_page`. }
+        automated:
+          type: object
+          required: [families, reasons]
+          properties:
+            families:
+              type: array
+              items:
+                type: object
+                required: [family, status, count]
+                properties:
+                  family: { type: string }
+                  status: { type: string, enum: [verified, declared, likely] }
+                  count: { type: integer }
+            reasons: { type: array, items: { $ref: "#/components/schemas/AnalyticsRow" }, description: Rule ids that put visits in an automated class. }
+        evidence: { type: array, items: { $ref: "#/components/schemas/AnalyticsRow" }, description: "Why visits were put in a human or unknown class (interaction, nav-headers, script-ran, no-evidence)." }
+        sources:
+          type: object
+          required: [total, rows]
+          properties:
+            total: { type: integer }
+            rows:
+              type: array
+              items:
+                type: object
+                required: [key, count, share]
+                properties:
+                  key: { type: string, description: "search, social, campaign, referral or direct." }
+                  count: { type: integer }
+                  share: { type: [number, "null"] }
+        referrers: { type: array, items: { $ref: "#/components/schemas/AnalyticsRow" }, description: Referring sites grouped by the referrer rules, human visits only. At most 20. }
+        referrerRules:
+          type: array
+          description: The owner's custom rules that name a referring host, as stored.
+          items:
+            type: object
+            required: [match, label]
+            properties:
+              match: { type: string, description: Host or host suffix. }
+              label: { type: string, description: The name shown for it. }
+        pages:
+          type: array
+          description: At most 50 pages by views.
+          items:
+            type: object
+            required: [path, views, entries, exits, exitRate, next]
+            properties:
+              path: { type: string }
+              views: { type: integer }
+              entries: { type: integer }
+              exits: { type: integer }
+              exitRate: { type: [number, "null"] }
+              next:
+                type: array
+                maxItems: 5
+                items:
+                  type: object
+                  required: [path, count]
+                  properties:
+                    path: { type: string }
+                    count: { type: integer }
+              script:
+                type: object
+                description: From the in-page script; present only for pages that are nav areas.
+                required: [views, medianActiveSeconds, scroll]
+                properties:
+                  views: { type: integer }
+                  medianActiveSeconds: { type: [number, "null"] }
+                  scroll:
+                    type: object
+                    description: Area views that reached each scroll depth.
+                    properties:
+                      "25": { type: integer }
+                      "50": { type: integer }
+                      "75": { type: integer }
+                      "100": { type: integer }
+        flows:
+          type: array
+          maxItems: 15
+          items:
+            type: object
+            required: [from, to, count]
+            properties:
+              from: { type: string }
+              to: { type: string }
+              count: { type: integer }
+        goals:
+          type: array
+          description: One entry per goal, in the order contact, guestbook, wave, outbound.
+          items:
+            type: object
+            required: [goal, count, rate, topSource, topEntry]
+            properties:
+              goal: { type: string, enum: [contact, guestbook, wave, outbound] }
+              count: { type: integer }
+              rate: { type: [number, "null"], description: count divided by human visits. }
+              topSource: { type: [string, "null"] }
+              topEntry: { type: [string, "null"] }
+        devices:
+          type: object
+          required: [device, browser, os, viewport]
+          properties:
+            device: { type: array, items: { $ref: "#/components/schemas/AnalyticsRow" } }
+            browser: { type: array, items: { $ref: "#/components/schemas/AnalyticsRow" } }
+            os: { type: array, items: { $ref: "#/components/schemas/AnalyticsRow" } }
+            viewport: { type: array, items: { $ref: "#/components/schemas/AnalyticsRow" } }
+        visitLength:
+          type: array
+          description: One entry per dwell bucket, zeros included.
+          items:
+            type: object
+            required: [bucket, count]
+            properties:
+              bucket: { type: string, enum: ["<5s", "5-15s", "15-30s", "30-60s", "1-3m", "3-10m", "10m+"] }
+              count: { type: integer }
+        visitPages:
+          type: array
+          description: One entry per pages-per-visit bucket, zeros included.
+          items:
+            type: object
+            required: [bucket, count]
+            properties:
+              bucket: { type: string, enum: ["1", "2", "3", "4+"] }
+              count: { type: integer }
+        when:
+          type: [array, "null"]
+          description: Human visits by weekday (0 is Monday) and hour of day in the reader's zone, `when[weekday][hour]`. Null when the window reaches past the hourly retention.
+          items: { type: array, items: { type: integer } }
+        script:
+          type: object
+          required: [enabled, clicks, projects, sections]
+          properties:
+            enabled: { type: boolean, description: Whether the server accepts script events. }
+            clicks: { type: array, items: { $ref: "#/components/schemas/AnalyticsRow" } }
+            projects: { type: array, items: { $ref: "#/components/schemas/AnalyticsRow" } }
+            sections:
+              type: array
+              items:
+                type: object
+                required: [id, area, seen]
+                properties:
+                  id: { type: string }
+                  area: { type: [string, "null"] }
+                  seen: { type: integer }
+        insights:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            required: [id, text]
+            properties:
+              id: { type: string, enum: [traffic-change, new-referrer, page-spike, exit-heavy, automation-surge] }
+              text: { type: string }
+        legacy:
+          type: object
+          required: [hasData]
+          properties:
+            hasData: { type: boolean, description: Counts under the old request-based method exist. }
+
+    LegacyReport:
+      type: object
+      description: The request-based figures from before the visit model (`LegacyReport` in `@lg/core`).
+      required: [range, until, chart, totals, paths, referrers]
+      properties:
+        range: { $ref: "#/components/schemas/ReportRange" }
+        until: { type: [string, "null"], description: UTC hour bucket where the old method ends. Null when it never ended. }
+        chart:
+          type: object
+          required: [buckets, pageviews, bots, probes]
+          properties:
+            buckets: { type: array, items: { type: string } }
+            pageviews: { type: array, items: { type: integer } }
+            bots: { type: array, items: { type: integer } }
+            probes: { type: array, items: { type: integer } }
+        totals:
+          type: object
+          required: [pageviews, bots, probes]
+          properties:
+            pageviews: { type: integer }
+            bots: { type: integer }
+            probes: { type: integer }
+        paths: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/AnalyticsRow" }, description: Grouped by first path segment. }
+        referrers: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/AnalyticsRow" } }
+
+    HitReport:
+      type: object
+      description: One page request as the web app reports it (`HitReport` in `@lg/core`).
+      required: [method, path, status, ua, peer, prefetch, acceptLanguage, objection]
+      properties:
+        method: { type: string, maxLength: 16 }
+        path: { type: string, maxLength: 2048, description: Request target, query included. Read for campaign tags and probe rules, never stored. }
+        status: { type: integer }
+        ua: { type: string, maxLength: 512 }
+        referrer: { type: string, maxLength: 2048 }
+        peer: { type: string, maxLength: 64, description: The address that connected to the web app. }
+        forwardedFor: { type: string, maxLength: 512, description: X-Forwarded-For, verbatim. }
+        cfConnectingIp: { type: string, maxLength: 64, description: CF-Connecting-IP, verbatim. }
+        fetchMode: { type: string, maxLength: 32 }
+        fetchDest: { type: string, maxLength: 32 }
+        prefetch: { type: boolean, description: Sec-Purpose or Purpose said prefetch or prerender. }
+        acceptLanguage: { type: boolean }
+        objection: { type: boolean, description: "DNT: 1, Sec-GPC: 1 or the opt-out cookie." }
+        soft: { const: true, description: A move to another page without a page load. It can extend a visit and never starts one. }
 
     PulseBatch:
       type: object

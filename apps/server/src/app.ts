@@ -1,7 +1,8 @@
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import { AREA } from "@lg/core";
 import type { Store } from "@lg/db";
 import type { ServerEnv } from "./env.js";
 import { registerErrorHandler } from "./errors.js";
@@ -23,16 +24,55 @@ import { registerModuleRoutes } from "./routes/module.js";
 import { registerReactionRoutes } from "./routes/reactions.js";
 import { registerReadRoutes } from "./routes/read.js";
 import { registerTrackRoutes } from "./routes/track.js";
+import { registerHitRoutes } from "./routes/hit.js";
+import { createVisitAssembler, type VisitAssembler } from "./analytics/visits.js";
+import { hostnameOf } from "./analytics/normalize.js";
+import { createClientResolver } from "./analytics/client.js";
+
+/** How often idle visits are closed and written as counters. */
+const VISIT_SWEEP_MS = 60_000;
+
+/** Public API routes whose requests say something about a visit. */
+const VISIT_API = /^\/api\/(?!cms\b|pulse\b)/;
+
+function headerOf(req: FastifyRequest, name: string): string | undefined {
+  const v = req.headers[name];
+  return Array.isArray(v) ? v[0] : v;
+}
+
+function ownHostOf(env: ServerEnv): string | undefined {
+  if (env.analyticsOwnHost) return env.analyticsOwnHost;
+  try {
+    return hostnameOf(new URL(env.webOrigin.split(",")[0]!.trim()).host);
+  } catch {
+    return undefined;
+  }
+}
 
 /** Build the Fastify app with all routes registered. Pure: no listening. */
 export async function buildApp(
   store: Store,
   env: ServerEnv,
-  deps: { runner?: SyncRunner } = {},
+  deps: {
+    runner?: SyncRunner;
+    logStream?: { write(line: string): void };
+    visits?: VisitAssembler;
+    verifyCrawler?: (ua: string, ip: string) => boolean | null;
+  } = {},
 ): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
       level: env.logLevel,
+      ...(deps.logStream ? { stream: deps.logStream } : {}),
+      // The default request serializer adds remoteAddress and remotePort. With
+      // trustProxy on, that is the visitor's address, on disk in the container log.
+      serializers: {
+        req: (req: { method: string; url: string; host?: string }) => ({
+          method: req.method,
+          url: req.url,
+          host: req.host,
+        }),
+      },
       // Keep secrets/PII out of logs (undercuts the privacy-by-omission stance otherwise).
       redact: {
         paths: ["req.headers.authorization", "req.headers.cookie", 'res.headers["set-cookie"]'],
@@ -83,9 +123,46 @@ export async function buildApp(
     credentials: !allowAll,
   });
 
+  const ownHost = ownHostOf(env);
+  const visits =
+    deps.visits ??
+    createVisitAssembler({
+      record: (hits) => store.analytics.recordHourly(hits),
+      ...(ownHost ? { ownHost } : {}),
+      expectCdn: env.analyticsExpectCdn,
+      ...(env.analyticsVisitIdleMs ? { idleMs: env.analyticsVisitIdleMs } : {}),
+      homeArea: () => store.ia.getNav()[0]?.id ?? AREA.home,
+      ...(deps.verifyCrawler ? { verify: deps.verifyCrawler } : {}),
+    });
+  const resolveClient = createClientResolver({ trustProxy: env.trustProxy });
+  const clientOf = (req: FastifyRequest) =>
+    resolveClient({
+      peer: req.socket.remoteAddress ?? "",
+      forwardedFor: headerOf(req, "x-forwarded-for"),
+      cfConnectingIp: headerOf(req, "cf-connecting-ip"),
+    });
+  const sweep = setInterval(() => visits.sweep(), Math.min(VISIT_SWEEP_MS, (env.analyticsVisitIdleMs ?? VISIT_SWEEP_MS) / 2));
+  sweep.unref();
+  // Open visits exist only in memory, so shutdown is the last chance to count them.
+  app.addHook("onClose", async () => {
+    clearInterval(sweep);
+    visits.flush();
+  });
+  app.addHook("onResponse", async (req, reply) => {
+    if (!VISIT_API.test(req.url)) return;
+    visits.api({
+      ip: clientOf(req).ip,
+      ua: req.headers["user-agent"] ?? "",
+      method: req.method,
+      path: req.url,
+      status: reply.statusCode,
+    });
+  });
+
   registerHealthRoutes(app, store);
   registerReadRoutes(app, store, env);
-  registerTrackRoutes(app, store);
+  registerTrackRoutes(app, store, env, visits, (req) => clientOf(req).ip);
+  registerHitRoutes(app, env, visits, resolveClient);
   registerContactRoutes(app, env);
   registerGuestbookRoutes(app, store);
   registerReactionRoutes(app, store);

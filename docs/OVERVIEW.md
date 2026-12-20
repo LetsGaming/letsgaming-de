@@ -59,7 +59,7 @@ bounded call rather than a slide toward Typo3 or WordPress. The reasoning is in
 | Sources | GitHub, Wakapi | pluggable adapters behind one contract ([ADR-0005](./adr/0005-source-contract.md), [ADR-0010](./adr/0010-multi-source.md)); game metadata from RAWG sits beside it |
 | CMS auth | GitHub OAuth (single user) or a bearer token | fails closed when neither is set |
 | Hosting | homelab, Docker | Compose-orchestrated behind a reverse proxy |
-| Analytics | log-based aggregates + a cookieless engagement beacon | no cookies, no identifiers ([ADR-0007](./adr/0007-privacy-by-omission.md), [ADR-0012](./adr/0012-engagement-analytics.md)) |
+| Analytics | visits grouped in server memory, stored as coarse counters, plus a small in-page script | no tracking cookies, no stored identifiers ([ADR-0007](./adr/0007-privacy-by-omission.md), [ADR-0019](./adr/0019-visits-in-memory.md)) |
 | License | MIT, public repo | |
 
 ## Information architecture
@@ -147,10 +147,12 @@ The full model (states, tokens, and what each rule refuses) is in
 
 If collecting data risks GDPR trouble, the site doesn't collect it. In practice:
 
-- Analytics is anonymous aggregates only. Traffic stats come from parsing the
-  reverse-proxy access log, and the IP is dropped at parse time. Engagement stats
-  come from a cookieless beacon that sends already-bucketed events. No cookies,
-  no identifiers, no per-visitor rows.
+- Analytics is anonymous aggregates only. The web app reports each page request
+  to the API server, which groups requests into visits in memory and stores only
+  coarse counters. The address is processed in memory and never stored. A small
+  in-page script reports already-bucketed engagement events. No tracking cookies,
+  no stored identifiers, no per-visitor rows. The visitor's own opt-out is the
+  only cookie.
 - The contact form relays to email and stores nothing.
 - Fonts are self-hosted, so no request leaves the visitor's browser to a third
   party.

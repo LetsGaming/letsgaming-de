@@ -1,5 +1,5 @@
 import { computed, ref, type Ref } from "vue";
-import type { AnalyticsResponse } from "@lg/core";
+import type { AnalyticsReport } from "@lg/core";
 import { AuthError, type SyncRunResponse } from "../lib/cms";
 import { visitsSummary, type VisitsSummary } from "../lib/dashboardData";
 import { readLastPage } from "./editorHelpers";
@@ -8,7 +8,7 @@ const WEEK_HOURS = 168;
 
 export interface DashboardDeps {
   cms: {
-    analytics: (opts: { hours?: number; tz?: string }) => Promise<AnalyticsResponse>;
+    analytics: (opts: { hours?: number; tz?: string }) => Promise<AnalyticsReport>;
     syncSource: (source: string) => Promise<SyncRunResponse>;
   };
   authed: Ref<boolean>;
@@ -22,7 +22,7 @@ export interface DashboardDeps {
   pick: (view: "editor") => void;
 }
 
-/** The dashboard's own data: last week's confirmed visits, sync-now, and "continue editing". */
+/** The dashboard's own data: last week's human visits, sync-now, and "continue editing". */
 export function useDashboard({ cms, authed, flash, loadStatus, pages, areaLabel, goPage, pick }: DashboardDeps) {
   const visits = ref<VisitsSummary | null>(null);
   const visitsError = ref(false);

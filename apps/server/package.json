@@ -16,15 +16,12 @@
     "sync:game-images": "tsx src/sync/game-images-cli.ts",
     "seed:mock": "tsx scripts/seed-mock-data.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "analytics": "tsx src/analytics/cli.ts",
     "test": "node --test --import tsx \"tests/**/*.test.ts\"",
-    "analytics:reclassify": "tsx src/analytics/reclassify-cli.ts",
-    "analytics:rebuild": "tsx src/analytics/rebuild-cli.ts",
     "analytics:rollup": "tsx src/analytics/rollup-cli.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
-    "@fastify/cors": "^11.3.1",
+    "@fastify/cors": "^11.4.3",
     "@fastify/multipart": "^10.1.8",
     "@lg/core": "workspace:^",
     "@lg/db": "workspace:^",

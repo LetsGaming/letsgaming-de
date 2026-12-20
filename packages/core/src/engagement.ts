@@ -14,6 +14,7 @@
  */
 
 import { THEMES } from "./theme.js";
+import { VISIT_DIMENSIONS } from "./visit-dimensions.js";
 
 /** Coarse dwell/duration buckets (never store precise milliseconds). */
 export const DWELL_BUCKETS = [
@@ -49,26 +50,6 @@ export function scrollDepthsReached(pct: number): ScrollDepth[] {
 /** How many distinct sections a visit touched, bucketed. */
 export const SESSION_TAB_BUCKETS = ["1", "2", "3", "4+"] as const;
 export type SessionTabBucket = (typeof SESSION_TAB_BUCKETS)[number];
-
-/**
- * The success metric: of the confirmed visits (every `session_tabs` beacon, one
- * per completed visit), how many touched a second section. Sections are the
- * site's pages, so "2" and above means the visitor went past the one they
- * landed on. `rate` is null with no visits rather than a misleading 0.
- */
-export function secondPageFigure(rows: readonly { key: string; count: number }[]): {
-  visits: number;
-  reached: number;
-  rate: number | null;
-} {
-  let visits = 0;
-  let reached = 0;
-  for (const r of rows) {
-    visits += r.count;
-    if (r.key !== "1") reached += r.count;
-  }
-  return { visits, reached, rate: visits > 0 ? reached / visits : null };
-}
 
 export function sessionTabsBucket(n: number): SessionTabBucket {
   if (n <= 1) return "1";
@@ -212,9 +193,8 @@ export const VIEW_RANGES = [
 export const MAX_CUSTOM_RANGE_DAYS = 400;
 
 /**
- * The engagement dimensions written to `analytics_daily` (alongside the
- * log-derived path/referrer/browser/os/device). Section ids are validated
- * against the live nav at record time, not hard-coded here.
+ * The dimensions the in-page script reports. Section ids are validated against
+ * the live nav at record time, not hard-coded here.
  */
 export const ENGAGEMENT_DIMENSIONS = [
   "tab", // a section became active            → key: <sectionId>
@@ -239,11 +219,27 @@ export const ENGAGEMENT_DIMENSIONS = [
 export type EngagementDimension = (typeof ENGAGEMENT_DIMENSIONS)[number];
 
 /**
- * The dimensions derived from the access log, by the server, after the fact.
- *
- * Separate from the engagement list because they answer different questions and
- * only one of them can lie. The log records what a *request* claimed; the beacon
- * records that a browser actually ran. Neither knows who.
+ * Script dimensions that are no longer accepted. The server measures visit totals,
+ * exits and page-to-page moves itself now, so the page stopped sending them. They
+ * stay in ENGAGEMENT_DIMENSIONS because stored history still carries them.
+ */
+export const RETIRED_ENGAGEMENT_DIMENSIONS: readonly EngagementDimension[] = [
+  "exit",
+  "transition",
+  "session_tabs",
+  "session_dwell",
+  "theme",
+  "module_entry",
+  "module_dwell",
+  "module_flow",
+  "module_exit",
+  "session_modules",
+];
+
+/**
+ * The request-level dimensions of the old model, read from the access log. Nothing
+ * writes them any more. They stay in the vocabulary because stored history still
+ * carries them and the legacy view reads them.
  */
 export const LOG_DIMENSIONS = [
   "path", // a page was served                    → key: <path>
@@ -273,27 +269,19 @@ export type LogDimension = (typeof LOG_DIMENSIONS)[number];
  * missed there is a counter the store refuses to hold, and the beacon fails
  * validation silently, which reads as nobody visiting.
  */
-export const ANALYTICS_DIMENSIONS = [...LOG_DIMENSIONS, ...ENGAGEMENT_DIMENSIONS] as const;
+export const ANALYTICS_DIMENSIONS = [...LOG_DIMENSIONS, ...ENGAGEMENT_DIMENSIONS, ...VISIT_DIMENSIONS] as const;
 export type AnalyticsDimension = (typeof ANALYTICS_DIMENSIONS)[number];
 
 /**
- * Where each headline metric is measured. `log` counts requests the server saw;
- * `script` counts what the in-page tracker reported, so it only ever includes
- * browsers that ran JavaScript.
+ * What an automated browser sends instead of events: one signal that it is one.
+ * It is evidence for the server's classifier and is never stored as a counter.
  */
-export const METRIC_SOURCES = {
-  pageviews: "log",
-  sections: "script",
-  clicks: "script",
-  visitLength: "script",
-  bots: "log",
-  probes: "log",
-} as const;
+export const AUTOMATION_SIGNAL = { d: "automation", k: "webdriver" } as const;
 
 /** One event as it travels from browser to server. Intentionally tiny. */
 export interface TrackEvent {
   /** dimension */
-  d: EngagementDimension;
+  d: EngagementDimension | typeof AUTOMATION_SIGNAL.d;
   /** key (already coarsened/bucketed by the client) */
   k: string;
 }
@@ -341,8 +329,10 @@ export function validateTrackEvent(
 ): { dimension: EngagementDimension; key: string } | null {
   const { d, k } = event;
   if (typeof k !== "string" || k.length === 0 || k.length > 64) return null;
+  if (d === AUTOMATION_SIGNAL.d || RETIRED_ENGAGEMENT_DIMENSIONS.includes(d)) return null;
 
   const ok = (cond: boolean) => (cond ? { dimension: d, key: k } : null);
+  // Past the guard above, `d` can only be a stored dimension.
   const dwellOk = (b: string) => (DWELL_BUCKETS as readonly string[]).includes(b);
 
   switch (d) {

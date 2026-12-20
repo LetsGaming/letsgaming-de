@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useCmsContext } from "../../../composables/cmsContext";
 import { deltaView } from "../../../lib/analytics-view";
 import { relativeTime } from "../../../lib/relativeTime";
+import EstimateTag from "../analytics/EstimateTag.vue";
 import Sparkline from "../Sparkline.vue";
 
 // View-only panel. All state and handlers come from the shared CMS context.
@@ -33,24 +34,24 @@ const change = computed(() => (delta.value.text ? `${delta.value.text} vs previo
 
     <div class="dash-grid">
       <div class="card">
-        <h3>Confirmed visits, last 7 days</h3>
+        <h3>Human visits, last 7 days <EstimateTag /></h3>
         <p v-if="visitsError" class="muted">Couldn't load visits.</p>
         <p v-else-if="!visits" class="muted">Loading...</p>
         <template v-else-if="!visits.measured">
           <p class="dash-big dash-unmeasured">Not measured yet</p>
-          <p class="muted dash-sub">Visit confirmation has not been recorded in this window.</p>
+          <p class="muted dash-sub">Visit measurement starts with the first visit after the update.</p>
         </template>
         <template v-else>
           <div class="dash-visits">
             <span class="dash-big">{{ visits.total ?? 0 }}</span>
-            <Sparkline :values="visits.series" label="Confirmed visits per day, last 7 days" />
+            <Sparkline :values="visits.series" label="Human visits per day, last 7 days" />
           </div>
           <p class="muted dash-sub">
             <em v-if="delta.text" class="dash-delta" :class="delta.direction">{{ change }}</em>
             <template v-else>No earlier data to compare</template>
-            · in-page script
           </p>
-          <p v-if="!visits.total" class="muted dash-sub">No confirmed visits yet this week.</p>
+          <p v-if="visits.visitorsPerDay" class="muted dash-sub">About {{ visits.visitorsPerDay }} visitors per day</p>
+          <p v-if="!visits.total" class="muted dash-sub">No human visits yet this week.</p>
         </template>
       </div>
 

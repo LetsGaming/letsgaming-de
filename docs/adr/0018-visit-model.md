@@ -1,6 +1,6 @@
 # 0018: A visit model built from aggregate reconciliation
 
-**Status:** Accepted · 2026 · extends [0012](./0012-engagement-analytics.md) and [0016](./0016-analytics-timezone.md)
+**Status:** Partly superseded by [0019](./0019-visits-in-memory.md) (the reconciliation of two unjoinable sources and the log classifier's place in it; the rollup grains and reversible migrations stand) · 2026 · extends [0012](./0012-engagement-analytics.md) and [0016](./0016-analytics-timezone.md)
 
 ## Context
 

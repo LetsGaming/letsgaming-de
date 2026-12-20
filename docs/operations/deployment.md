@@ -59,11 +59,11 @@ unrelated domains don't. See [SECURITY](../SECURITY.md).
 
 ## 4. Analytics and backups
 
-Traffic analytics and backups each have their own page, because both have a few
+Visit analytics and backups each have their own page, because both have a few
 moving parts:
 
-- [operations/analytics-ingestion](./analytics-ingestion.md) for getting your
-  reverse-proxy log into the store.
+- [operations/analytics](./analytics.md) for turning on visit measurement and what
+  the reverse proxy must do for it.
 - [operations/backups](./backups.md) for backing up and restoring the store
   volume.
 

@@ -60,7 +60,7 @@ const EN = {
   // and a second key would be two strings to keep saying the same thing.
   analyticsTitle: "Anonymous usage analytics",
   analyticsDesc:
-    "Helps me see which sections are useful. No cookies, no IP, no identifier: just aggregate counts.",
+    "Helps me see which pages are useful. Nothing identifies you and no address is stored: only totals. Turning it off sets one cookie that remembers your choice.",
   analyticsDetails: "Details",
   analyticsDnt: "Turned off automatically. Your browser sends a “Do Not Track” signal, which I respect.",
   languageNote: "Reloads the page in your language. Untranslated bits fall back to English.",
@@ -306,7 +306,7 @@ const DE: Messages = {
   themeDark: "Dunkel",
   analyticsTitle: "Anonyme Nutzungsstatistik",
   analyticsDesc:
-    "Hilft mir zu sehen, welche Bereiche nützlich sind. Keine Cookies, keine IP, keine Kennung: nur zusammengefasste Zahlen.",
+    "Hilft mir zu sehen, welche Seiten nützlich sind. Nichts identifiziert dich und keine Adresse wird gespeichert: nur Summen. Beim Ausschalten merkt sich ein Cookie deine Wahl.",
   analyticsDetails: "Details",
   analyticsDnt:
     "Automatisch deaktiviert. Dein Browser sendet ein „Do Not Track“-Signal, und das respektiere ich.",

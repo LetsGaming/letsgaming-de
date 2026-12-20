@@ -104,22 +104,15 @@ refills it.
 
 | Table | Holds |
 |---|---|
-| `analytics_hourly` | `(bucket, dimension, key) -> count`, bucketed by UTC hour. Every dimension, log-derived and beacon-derived, lands here first. Kept `RETAIN_HOURLY_DAYS` (default 90). |
+| `analytics_hourly` | `(bucket, dimension, key) -> count`, bucketed by UTC hour. Every dimension lands here first: the visit counters (`v_*`, `visitors`, `req`), the script's events, and the old request dimensions that are no longer written. Counters that describe people are stored under the hour bucket of local noon of their Berlin day. Kept `RETAIN_HOURLY_DAYS` (default 90). |
 | `analytics_rollup` | `(grain, bucket, dimension, key) -> count`. The same counters materialized per grain: `hour` buckets are UTC hours, `day` buckets are Europe/Berlin calendar days. What the dashboard's lists and charts read. |
-| `analytics_summary` | `(grain, bucket, metric) -> value`. One additive figure per bucket (page views, loads, confirmed, completed, bots, probes, clicks, modules seen, dwell and modules-per-visit buckets). Totals, ratios and medians are derived from sums of these. |
+| `analytics_summary` | `(grain, bucket, metric) -> value`. One additive figure per bucket (the five visit classes, visitors, human pages, goals, the script's loads, clicks and sections seen, and the old request figures). Totals, ratios and medians are derived from sums of these. |
 | `analytics_rollup_state` | `(grain) -> through, computed_at, approx`. The newest bucket each grain has computed, and whether the day grain holds legacy UTC-day history. |
-| `analytics_state` | `(log path) -> byte offset`, so re-running the ingest doesn't double-count |
-| `analytics_daily` | Legacy. `(day, dimension, key) -> count` by UTC day, for every dimension. Still written by retention, no longer read. Its history was copied once into the day rollups. |
+| `analytics_state` | Unused. It held the access-log byte offset of the old ingest. The table stays in the schema. |
+| `analytics_daily` | Legacy. `(day, dimension, key) -> count` by UTC day, for every dimension. No longer written or read. Its history was copied once into the day rollups. |
 
-`analytics_hourly` and the two rollup tables hold every dimension, not only the
-log-derived ones: `path`, `referrer`, `browser`, `os`, `device`, `bot`, `probe`,
-`exclusion`, `traffic` (`pageview`, `bot`, `probe`, `notfound`) and `source` from the
-access log, and `tab`, `exit`, `transition`, `dwell`, `scroll`, `session_tabs`,
-`session_dwell`, `click`, `project`, `viewport`, `theme`, `visit`, `module`,
-`module_entry`, `module_exit`, `module_dwell`, `module_flow` and `session_modules`
-from the beacon, plus the `x:<a>:<b>` pair counters (not rolled up). Key formats,
-and what each counts, are in
-[analytics-and-privacy](./analytics-and-privacy.md#dimensions).
+`analytics_hourly` and the two rollup tables hold every dimension: the visit counters (`v_class`, `v_reason`, `v_auto`, `v_entry`, `v_exit`, `v_page`, `v_flow`, `v_pages`, `v_time`, `v_source`, `v_referrer`, `v_device`, `v_browser`, `v_os`, `v_goal`, `v_x`, `visitors`, `req`), the dimensions the in-page script still sends (`tab`, `dwell`, `scroll`, `click`, `project`, `viewport`, `visit`, `module`), and older rows that are no longer written: the request dimensions (`path`, `referrer`, `browser`, `os`, `device`, `bot`, `probe`, `exclusion`, `traffic`, `source`) and the retired script dimensions (`exit`, `transition`, `session_tabs`, `session_dwell`, `theme`, `module_entry`, `module_exit`, `module_dwell`, `module_flow`, `session_modules`). Key formats, and what each counts, are in
+[analytics-and-privacy](./analytics-and-privacy.md#the-counters).
 
 Rollups are derived and recomputable per bucket (`pnpm analytics:rollup`) for as
 long as the hourly rows exist. Hour rollups are kept 14 days. Day rollups are kept
@@ -127,8 +120,8 @@ indefinitely, and once `analytics_hourly` is pruned they are the only copy of th
 history, so they belong in the backup. An hourly row is pruned only after its
 Berlin day is stored in the day grain.
 
-No IPs, no identifiers, no per-visitor rows, only counts. The two systems, the
-funnel that reconciles them, and the retention are in
+No addresses, no identifiers, no per-visitor rows, only counts. How visits are
+measured, the visit classes, and the retention are in
 [analytics-and-privacy](./analytics-and-privacy.md).
 
 ## The content model in code

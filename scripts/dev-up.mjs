@@ -133,11 +133,18 @@ async function main() {
   // /auth/dev/login (loopback-only, non-production-only — apps/server/src/auth/
   // dev-login.ts) mints the session cookie from these without a GitHub round-trip.
   const cmsToken = randomBytes(24).toString("hex");
+  const ingestKey = randomBytes(24).toString("hex");
   const sessionSecret = randomBytes(32).toString("hex");
 
   const sharedEnv = {
     ...process.env,
     TZ: "Europe/Berlin",
+    // Shared by both processes: the web app presents it when it reports page
+    // requests to the backend, which is what turns visit measurement on.
+    ANALYTICS_INGEST_KEY: ingestKey,
+    // A visit is written when it closes. 30 minutes is right for production and
+    // useless for a manual check, so a dev session closes visits after 20 seconds.
+    ANALYTICS_VISIT_IDLE_MS: "20000",
     DB_PATH: dbPath,
     MEDIA_DIR: mediaDir,
   };
@@ -219,6 +226,7 @@ async function main() {
         dbPath,
         mediaDir,
         cmsToken,
+        ingestKey,
         startedAt: new Date().toISOString(),
       },
       null,

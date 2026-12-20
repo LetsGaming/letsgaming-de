@@ -11,9 +11,9 @@ they are.
   tables, the content model, and the resolved `SiteView` the frontend renders.
 - [sources-and-sync](./sources-and-sync.md) is the `Source` contract, the three
   live sources, mock versus real, snapshot versus current, and the sync worker.
-- [analytics-and-privacy](./analytics-and-privacy.md) is the two analytics
-  systems, what each can and can't measure, retention, and the GDPR posture
-  including the no-Impressum decision.
+- [analytics-and-privacy](./analytics-and-privacy.md) is how visits are measured in
+  memory, the five visit classes, what the numbers can and can't tell, retention,
+  and the GDPR posture including the no-Impressum decision.
 - [the-cms](./the-cms.md) is the "small CMS" philosophy, how it's held, and where
   the line sits now that there's an asset library.
 - [glossary](./glossary.md) defines the project's vocabulary in one place.

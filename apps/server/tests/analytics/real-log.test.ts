@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lineToHits } from "../../src/analytics/parse.js";
+import { lineToHits } from "./log-line.js";
 
 /**
  * Lines lifted verbatim from a live access log. Everything asserted here is a
