@@ -130,6 +130,7 @@ export async function buildApp(
       record: (hits) => store.analytics.recordHourly(hits),
       ...(ownHost ? { ownHost } : {}),
       expectCdn: env.analyticsExpectCdn,
+      ...(env.analyticsVisitIdleMs ? { idleMs: env.analyticsVisitIdleMs } : {}),
       homeArea: () => store.ia.getNav()[0]?.id ?? AREA.home,
       ...(deps.verifyCrawler ? { verify: deps.verifyCrawler } : {}),
     });
@@ -140,7 +141,7 @@ export async function buildApp(
       forwardedFor: headerOf(req, "x-forwarded-for"),
       cfConnectingIp: headerOf(req, "cf-connecting-ip"),
     });
-  const sweep = setInterval(() => visits.sweep(), VISIT_SWEEP_MS);
+  const sweep = setInterval(() => visits.sweep(), Math.min(VISIT_SWEEP_MS, (env.analyticsVisitIdleMs ?? VISIT_SWEEP_MS) / 2));
   sweep.unref();
   // Open visits exist only in memory, so shutdown is the last chance to count them.
   app.addHook("onClose", async () => {

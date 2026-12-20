@@ -49,6 +49,8 @@ export interface ServerEnv {
   analyticsIngestKey?: string;
   /** Production sits behind a CDN: a page request that did not come through it is automation. */
   analyticsExpectCdn: boolean;
+  /** Idle time that ends a visit, in ms (ANALYTICS_VISIT_IDLE_MS). Unset means the 30 minute default; dev sessions shorten it. */
+  analyticsVisitIdleMs?: number;
   /** Whether events from the in-page script are accepted (ANALYTICS_SCRIPT, on unless "off"). */
   analyticsScript: boolean;
   /** Wakapi coding-time tracker (LAN-only). Both parts required to activate. */
@@ -121,6 +123,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
     ...(str(source.ANALYTICS_OWN_HOST) ? { analyticsOwnHost: str(source.ANALYTICS_OWN_HOST)! } : {}),
     ...(str(source.ANALYTICS_INGEST_KEY) ? { analyticsIngestKey: str(source.ANALYTICS_INGEST_KEY)! } : {}),
     analyticsExpectCdn: bool(source.ANALYTICS_EXPECT_CDN),
+    ...(num(source.ANALYTICS_VISIT_IDLE_MS, 0) >= 1000 ? { analyticsVisitIdleMs: num(source.ANALYTICS_VISIT_IDLE_MS, 0) } : {}),
     analyticsScript: str(source.ANALYTICS_SCRIPT)?.toLowerCase() !== "off",
     ...(str(source.WAKAPI_URL) && str(source.WAKAPI_KEY)
       ? { wakapi: { url: str(source.WAKAPI_URL)!, key: str(source.WAKAPI_KEY)! } }

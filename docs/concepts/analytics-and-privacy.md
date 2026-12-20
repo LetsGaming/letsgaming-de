@@ -3,186 +3,161 @@
 The rule is privacy by omission: if collecting something risks GDPR liability,
 the site doesn't collect it. That shapes both how analytics works and what's
 deliberately left out. This is [ADR-0007](../adr/0007-privacy-by-omission.md).
+One line was moved on purpose: the visitor's address is now processed in memory
+for the length of a visit. It is never stored. The reasons are in
+[ADR-0019](../adr/0019-visits-in-memory.md), and the public text is the
+[privacy page](../../apps/web/src/pages/datenschutz.vue).
 
 Everything here is general information, not legal advice. Confirm specifics with a
 Fachanwalt für IT-Recht.
 
-## Two systems, both anonymous
+## What is measured, and how
 
-The site measures two different things, and neither uses a cookie or stores an
-identifier.
+The site counts **visits**, not requests. A visit is one client's run of page
+requests with no gap longer than 30 minutes.
 
-Traffic comes from parsing the reverse-proxy access log. The parser
-(`apps/server/src/analytics/parse.ts`) is pure and testable, and it never
-captures the IP field at all: the line regex matches and discards it, so it can't
-reach the store even by accident. A regression test asserts the IP never appears
-in parsed output. Asset requests, `/api`, `/media` and redirects are ignored.
-Every other line is judged by an ordered rule table
-(`apps/server/src/analytics/classify.ts`) into one of four classes: page view,
-bot, probe or not found (see [Two ways to not be a person](#two-ways-to-not-be-a-person)).
-From a page view it keeps the path, the referrer host (not the full URL), the
-referrer category, and a coarse user-agent family (browser, OS,
-mobile-or-desktop, with no versions).
+**Collection happens in the application.** The web app reports each answered page
+request to the API server over the internal network (`POST /internal/hit`, shared
+key). The API server sees its own public requests directly. No log file is read.
+Assets, `/api`, `/media`, `/admin`, redirects, prefetches and the CMS preview
+frame are not page requests and are not reported or are dropped.
 
-Engagement comes from a cookieless beacon. The public site sends small
-`navigator.sendBeacon` payloads to `POST /api/pulse` describing already-bucketed,
-anonymous activity: which area (page) and which module section was viewed and for
-how long (bucketed), where the visitor moved to and from, how far they scrolled,
-named clicks, and one `visit` event when the load first shows real engagement.
-The endpoint validates every event against the shared vocabulary, the live nav
-and the live module ids, then increments counters. It is named neutrally on
-purpose so tracker-blockers don't match it.
+**The API server decides who the client is.** It reads forwarding headers only when
+the connection comes from a private address, which is where the site's own proxy
+lives. The last `X-Forwarded-For` entry is the address that connected to that
+proxy. If it lies inside Cloudflare's published ranges, the request came through
+the CDN and the CDN's client header is used. Otherwise that address is the client.
+The code is `apps/server/src/analytics/client.ts`.
 
-The dimensions and key formats of both systems are listed under
-[Dimensions](#dimensions).
+**Visits are recognised in memory only.** The key is an HMAC of the client address
+and user agent under a random salt. The salt lives in the process. It is replaced
+every Berlin day and at every restart. A visit closes after 30 minutes without a
+request, at the day change, or at shutdown. The key, the address and the user agent
+are never written to the store or to a log. The address is processed in memory and
+never stored. At most 5,000 visits are open at once; past that the oldest closes
+early.
 
-By construction the beacon writes only counters, never raw event rows, so a
-single visit can't be reconstructed. The server assigns the time bucket; the
-client sends no timestamps. The client IP is used only for a transient in-memory
-rate limit and is never stored, the same posture as the contact relay.
+**A closed visit becomes counters.** One function, `visitCounters` in
+`packages/core/src/visits.ts`, turns it into counters. It emits only coarse,
+allow-listed values, so it is also the privacy filter. No row describes one visit.
 
-## What it can and can't tell you
+**The in-page script reports only what a server cannot see**: that someone is
+there, scroll depth, visible time, sections seen, named clicks and the viewport
+class. It carries no identifier. The server attaches its events to the open visit
+by the same key. `ANALYTICS_SCRIPT=off` turns it off. An automated browser sends
+one signal that says so and nothing else.
 
-It can tell you popular paths, referrer sources, browser and OS and device split,
-which sections hold attention, how people move between them, and coarse trends
-over time. It cannot tell you unique visitors, bounce rate, or per-person
-journeys, because those need a cookie or a pseudonymous hash. That's an accepted
-trade, not a bug.
+## The five classes
 
-It *can* count **visits**, without knowing who made them, by reconciling the two
-sources' counters. That is the next section.
+The server classifies the visit when it closes, and stores the class and the
+reasons behind it. The order of the checks matters: the most certain statement
+wins.
 
-## Reconciling the two sources
+| Class | Evidence |
+|---|---|
+| `auto` (automated) | The user agent says it is a program. Marked `verified` when the address lies in the operator's published ranges, otherwise `declared`. |
+| `likely_auto` | A crawler name from an address outside that operator's ranges (reason `spoofed-crawler`), or any automation signal: a probe path, a malformed or inconsistent request, more than 30 pages in a minute (`rate-limit`), a browser reporting `webdriver`, or a page request that did not come through the CDN when `ANALYTICS_EXPECT_CDN` is on. |
+| `high` (human, high confidence) | No automation signal, and the page reported interaction (scroll, click, a section seen or visible time). Reason `interaction`. |
+| `likely` (likely human) | No automation signal and no interaction report, but a browser navigation (`nav-headers`) or a functional call from the page (`script-ran`). |
+| `unknown` | Neither side has evidence (`no-evidence`). |
 
-The log and the beacon each know something the other doesn't, and they cannot be
-joined: the log has no identifier, and the beacon carries no path, referrer or
-address. So nothing is matched per visit. Every figure is a counter emitted
-exactly once per request or once per page load, and the dashboard compares the
-totals ([ADR-0018](../adr/0018-visit-model.md)). The funnel, from the widest
-count to the narrowest:
+Estimated human traffic is `high` plus `likely`. `unknown` is shown on its own
+and added to neither side. Soft signals that a real person can trip (an old
+browser, a privacy tool that strips a header) count only while nothing shows a
+person: interaction reported by the page overrides them.
 
-| Stage | Source | Dimension | What one count is |
-|---|---|---|---|
-| Requests | log | sum of the three below | page views + bots + probes (not-found lines are counted separately and are not requests here) |
-| Probes | log | `probe` | a request for something only a scanner asks for |
-| Bots | log | `bot` | a request that says, or behaves like, automation |
-| Page views | log | `path` | a 2xx page served to a browser-like client |
-| Script loads | beacon | `viewport` | a page load in which the tracker ran, once per load |
-| Confirmed visits | beacon | `visit` | a load that showed real engagement, once per load |
-| Completed visits | beacon | `session_dwell` | a visit whose page reported its end on `pagehide` |
+Declared crawlers are checked against published address ranges for Google, Bing
+and OpenAI (`verify-bots.ts`). The server fetches those public lists at boot and
+once a day. The address being checked is never stored, and no visitor data leaves
+the server. Until a list has loaded, its crawlers count as declared.
 
-Three derived figures come out of it:
+## What an objection does
 
-- **Beacon coverage** is `loads / page views`: how much of the logged traffic ran
-  the tracker.
-- **Confirmation rate** is `confirmed / loads`: how many loads became engagement.
-- **Unverified views** is `page views - loads`: clients without JavaScript, tracker
-  blockers, Do Not Track, opt-outs, and any non-human the classifier missed.
+A request with `DNT: 1`, `Sec-GPC: 1` or the opt-out cookie `lg_optout=1` is never
+grouped into a visit. It is counted in one anonymous total (`req`, key
+`objection`), or as automation when it says or shows that it is. The script's
+events from such a request are discarded. The cookie is the only cookie the site
+sets. Only the Settings toggle sets it. It holds a fixed value and no identifier.
 
-A **confirmed visit** is the `visit` event, sent once per load at the first of
-four triggers: scroll to 25 percent, a module section at least half visible, 5
-seconds of visible time (a timer paused while the tab is hidden), or a click. The
-trigger is the event key. A load that never does any of these is a script load and
-nothing more. The headline "visits" number is confirmed visits.
-
-A **completed visit** is `session_dwell`, which only fires from `pagehide`, so a
-tab the OS kills while backgrounded contributes a confirmed visit but no completed
-one. Completed visits therefore read under confirmed visits by construction.
-Moving that event earlier would count visits that hadn't finished, so it stays on
-`pagehide`.
-
-Page views are a ceiling and confirmed visits a floor. The log's page views still
-include some non-humans (scanners and headless fetchers that pass a user-agent
-check), which is why the classifier and the coverage figure both exist. The
-dashboard shows both ends and the gap, and never blends them into one invented
-number.
-
-**Not measured.** Before the first `visit` event ever recorded
-(`quality.confirmationSince`), a confirmed-visit count of 0 means the event did not
-exist, not that nobody came. Windows that end before that moment show "not
-measured", windows that straddle it are flagged partial, and the dashboard never
-estimates confirmations from `session_dwell`.
-
-## Dimensions
+## The counters
 
 Everything stored is a `(bucket, dimension, key) -> count` row. The vocabulary is
-in `packages/core/src/engagement.ts`; the server rejects an event whose dimension
-or key is outside it.
+in `packages/core/src/visit-dimensions.ts` and `engagement.ts`.
 
-Log-derived (written by ingest):
+| Dimension | Key | Written for | Grain |
+|---|---|---|---|
+| `v_class` | the class | every visit | hour |
+| `v_reason` | the reason or rule id behind the class | every visit | day |
+| `v_auto` | `<family>:<verified\|declared\|likely>` | automated visits | day |
+| `v_entry` | first page path | human visits | day |
+| `v_exit` | last page path | human visits | day |
+| `v_page` | every page path of the visit | human visits | day |
+| `v_flow` | `<from>><to>`, page to next page | human visits | day |
+| `v_pages` | pages per visit: `1`, `2`, `3`, `4+` | human visits | day |
+| `v_time` | visit length, a dwell bucket | human visits | day |
+| `v_source` | `search`, `social`, `campaign`, `referral`, `direct` | human visits | day |
+| `v_referrer` | a host, `utm:<tag>` or `direct` | human visits | day |
+| `v_device`, `v_browser`, `v_os` | a coarse family, no versions | human visits | day |
+| `v_goal` | `contact`, `guestbook`, `wave`, `outbound` | human visits with that outcome | day |
+| `v_x` | pairs for drill-down: `es\|<entry>\|<source>`, `gs\|<goal>\|<source>`, `ge\|<goal>\|<entry>` | human visits | day |
+| `visitors` | `all` | first human visit of a visit key that day | day |
+| `req` | the class of the visit, or `objection`, or `no_page` | every request | hour |
 
-| Dimension | Key |
-|---|---|
-| `path` | the path, query dropped |
-| `referrer` | a host, a `utm:<tag>` value, or `direct` |
-| `browser`, `os`, `device` | a coarse family, no versions |
-| `bot` | a bot family |
-| `probe` | a probe family |
-| `exclusion` | the classifier rule id that removed the request |
-| `traffic` | the class of every counted request: `pageview`, `bot`, `probe`, `notfound` |
-| `source` | referrer category of a page view: `search`, `social`, `campaign`, `referral`, `direct` |
+A path longer than 120 characters, or one that holds whitespace, `|` or `>`, is
+stored as `(other)`. A visit keeps at most 50 pages for flows, and later pages still count
+in `v_pages`. `no_page` counts requests from a client that was never served a
+page (a dead link, a stray file).
 
-Beacon-derived (written by `POST /api/pulse`):
+The script still writes these dimensions, at hour grain: `tab` (an area became
+active), `dwell` (`<area>|<dwell bucket>`), `scroll` (`<area>|<25, 50, 75 or 100>`),
+`click` (a named action from a fixed list), `project` (a public repo name),
+`viewport` (`mobile`, `tablet`, `desktop`), `visit` (the trigger: `scroll`,
+`section`, `dwell`, `click`) and `module` (a module id, once per load). The
+server rejects an event whose dimension or key is outside the vocabulary.
 
-| Dimension | Key |
-|---|---|
-| `tab` | area id (an area became active) |
-| `exit` | area id (last area before leaving) |
-| `transition` | `<fromArea>><toArea>` |
-| `dwell` | `<area>\|<dwell bucket>` |
-| `scroll` | `<area>\|<25, 50, 75 or 100>` |
-| `session_tabs` | areas touched per visit: `1`, `2`, `3`, `4+` |
-| `session_dwell` | total visit length, a dwell bucket |
-| `click` | a named action from a fixed list |
-| `project` | a public repo name |
-| `viewport` | `mobile`, `tablet`, `desktop` |
-| `theme` | a theme id |
-| `visit` | the trigger: `scroll`, `section`, `dwell`, `click` |
-| `module` | module id (at least half visible, once per load) |
-| `module_entry` | module id (first module seen in a visit) |
-| `module_exit` | module id (last focused module at leave) |
-| `module_dwell` | `<module>\|<dwell bucket>` |
-| `module_flow` | `<fromModule>><toModule>` |
-| `session_modules` | modules seen per visit: `1`, `2`, `3`, `4+` |
+The script no longer sends `exit`, `transition`, `session_tabs`,
+`session_dwell`, `theme`, `module_entry`, `module_dwell`, `module_flow`,
+`module_exit` and `session_modules`, and the server drops them. The server
+measures those things itself now. Stored history can still hold them.
+
+The old request dimensions (`path`, `referrer`, `browser`, `os`, `device`,
+`bot`, `probe`, `exclusion`, `traffic`, `source`) are not written any more. They
+stay in the store and feed the [legacy view](#the-legacy-view).
 
 Dwell buckets are `<5s`, `5-15s`, `15-30s`, `30-60s`, `1-3m`, `3-10m`, `10m+`.
-Besides these, ingest also writes pair counters (`x:<a>:<b>`) that make
-cross-filtering possible; see
-[operations/analytics-ingestion](../operations/analytics-ingestion.md#pair-counters-cross-filtering).
+
+## Day grain and hour grain
+
+Counters that describe people (pages, sources, devices, goals) are stored at day
+resolution, in the Berlin day. On a site with a few visits a day, an hourly cell
+would describe one visit. Counters about classes and requests (`v_class`, `req`)
+and the script's counters keep real hours, because they say nothing about a
+person.
+
+A day-grain counter is written into the hourly table under the hour bucket of local
+noon of its Berlin day, so rollups and retention treat it like any other row. For
+an hour-unit range, the dashboard reads the people lists over the local days that
+range touches.
 
 ## Two ways to not be a person
 
-The probe check runs **before** the agent check. The path is the harder signal to
-forge: production logs show secret sweeps arriving as "Googlebot" and "Applebot"
-asking for `/.env.bak` and `/api/config`, and a real Googlebot does not do that.
-Checking the agent first filed those under "Search engine", which was both wrong
-and flattering.
+The rule table has two parts that matter most, and the order is fixed: the probe
+check runs **before** the agent check. The path is the harder signal to forge:
+production logs showed secret sweeps arriving as "Googlebot" and "Applebot" asking
+for `/.env.bak` and `/api/config`, and a real Googlebot does not do that.
 
 `agent.ts` asks whether a request **claims** to be automated. That catches most of
 the volume (Googlebot, uptime pings, `curl`) and misses anything that lies.
 
 `probe.ts` asks whether what it requested **could have been asked for by a person
-on this site**. Scanners send a real browser user-agent, so before this existed
-they landed in Top paths as "Chrome on Windows": a live dashboard read 1,361 page
-views on a site with about forty, and the browser/OS/device splits were mostly
-scanner noise.
+on this site**. Scanners send a real browser user-agent. There is no PHP,
+WordPress or CGI in a Nuxt application, so `/wp-login.php`, `/.env` and
+`/wso.php` are not typos: those paths have never existed here. That makes the rule
+a statement about this server's routes rather than a guess about intent.
 
-The signal is unusually clean because it's specific to this codebase. There is no
-PHP, no WordPress and no CGI anywhere in a Nuxt application, so `/wp-login.php`,
-`/.env` and `/wso.php` are not typos: those paths have never existed here. That
-makes the rule a statement about this server's routes rather than a guess about
-intent, which is why it can be applied with confidence.
-
-Probes are counted, not dropped: a scan burst is worth seeing, and it's the most
-useful thing in the log for knowing you're being enumerated. They just don't
-belong in `path`, `browser`, `os`, `device` or `referrer`, which exist to
-describe people, the same reasoning that separates bots.
-
-Both checks, and the rest, now live in one ordered rule table
-(`classify.ts`), first match wins. Every rule has a stable id, and the id of the
-rule that removed a request is stored as the `exclusion` dimension, so the
-dashboard can say why traffic was excluded. Beyond the two checks above the table
-covers:
+Both checks, and the rest, live in one ordered rule table (`classify.ts`), first
+match wins. Every rule has a stable id, and the ids behind a visit's class are
+stored as `v_reason`. Beyond the two checks above the table covers:
 
 - headless and automation markers, HTTP-library agents and link-preview fetchers,
 - `HEAD` and write methods against a page,
@@ -190,89 +165,56 @@ covers:
   an unknown trailing product,
 - the stale browser rule: a browser older than a floor in `STALE_BROWSER_MIN` is a
   scanner replaying an old user-agent pool, because real browsers auto-update,
-- a plain-http `Referer` naming this site (only a script-issued redirect produces
-  one, since the proxy upgrades http to https) and listed spam referrers.
+- a plain-http `Referer` naming this site and listed spam referrers.
 
-**Burst-adjacent** is the one rule that looks past a single line. A scan wave
-interleaves one successful `GET /` with dozens of probe and 404 lines in the same
-second, so no per-line rule can tell it from a visit. A page view with at least 3
-probe or not-found lines within 10 seconds on either side is reclassified as a
-bot (`burst-adjacent`). It reads log timestamps only, counted across all clients;
-it never reads an address or any identifier, so it can say the log was busy with
-attacks at that moment but not who sent a line. A real page view that happens to
-coincide with a scan can be lost to it. A confirmed visit cannot, because those
-come from the beacon, which the rule does not touch.
+`signals.ts` adds the request headers the old log never held: `Sec-Fetch-*`
+metadata, `Accept-Language` and whether the request came through the CDN. The rule
+ids are `hdr-no-fetch-metadata`, `hdr-no-accept-language` and `not-via-cdn`. A
+request that a browser marks as something other than a navigation to a document
+(a manifest, an icon, a fetch from a page) is not a page request: it is ignored,
+unless it asks for a probe path. These header rules were written without real traffic to test
+against. Review the thresholds against the reasons on the dashboard after a few
+weeks.
 
-Cloudflare sits in front of the site and hides visitor addresses, and no address
-is stored in any case, so there is no per-IP logic anywhere in the classifier.
-
-Classification happens at ingest, so rows written before a rule existed keep
-their old dimension. `pnpm analytics:reclassify` re-files stored `path` rows, and
-is safe to run repeatedly. To re-derive everything under the current rules, use
-`pnpm analytics:rebuild` and then `pnpm analytics:rollup`
-([operations/analytics-ingestion](../operations/analytics-ingestion.md#repairing-the-aggregates-after-a-rule-change)).
-
-## What counts as a request
-
-Three filters, in order, and the order matters.
-
-**Redirects are dropped.** The reverse proxy upgrades HTTP to HTTPS with a 301,
-so every request writes two log lines: the redirect, then the real answer.
-Counting both double-counts every visit *and* every scanner probe. This single
-`status < 400` was most of what the dashboard was reporting. On a live 16-line
-sample it counted 10 page views where 4 pages were served.
-
-**Then classification, on whatever's left, regardless of status.** A probe that
-404s is still a probe, and that 404 is the entire security signal; filtering on
-success first is what made the probe counts vanish.
-
-**Then not found, then page views.** A 404 or 410 that no probe or bot rule caught
-is counted as `notfound` (a dead link, stored as a count and nothing more) and is
-not a page view: a human who hits a typo'd URL is a real person who didn't read a
-page, and their browser doesn't pad the split either. Only a 2xx that survived
-every rule is a page view.
+A rule change applies to new traffic only. Counters already stored keep the class
+they were given, and history is not rebuilt.
 
 ## Naming referrer sources
 
-The log stores a bare hostname. `out.reddit.com`, `www.reddit.com` and
-`old.reddit.com` are three lines and one answer, and `t.co` doesn't obviously say
-"X". So hosts are stored raw and grouped when the dashboard is **read**, against
-a built-in table (ChatGPT, Claude, Steam, Discord, Reddit, GitHub, search
-engines, …) plus any custom rules from the CMS.
+A visit's referrer is stored as a bare hostname. `out.reddit.com`,
+`www.reddit.com` and `old.reddit.com` are three rows and one answer, and `t.co`
+doesn't obviously say "X". So hosts are stored raw and grouped when the dashboard
+is **read**, against a built-in table (ChatGPT, Claude, Steam, Discord, Reddit,
+GitHub, search engines, …) plus any custom rules from the CMS.
 
 Sources come from two places, tag first:
 
 1. **`?utm_source=` on the link** (also `ref`, `from`, `source`). This is the one
-   that survives. Native apps (the Discord desktop client, the Steam client,
-   most messengers) hand a URL to the browser as a fresh navigation with no
-   previous page, so those visits arrive header-less and indistinguishable from
-   someone typing the address. A tag answers anyway. The value is
-   attacker-controlled, so it's capped to 32 characters of `[a-z0-9._-]` before
-   it becomes a row.
-2. **The `Referer` header**, when there's no tag. Unchanged behaviour.
+   that survives. Native apps (the Discord desktop client, the Steam client, most
+   messengers) hand a URL to the browser as a fresh navigation with no previous
+   page, so those visits arrive header-less and indistinguishable from someone
+   typing the address. A tag answers anyway. The value is attacker-controlled, so
+   it is capped to 32 characters of `[a-z0-9._-]` before it becomes a row. The
+   query string is read to find the tag and is never stored.
+2. **The `Referer` header**, when there's no tag.
 
 Both resolve through the same table, so `?utm_source=discord` and a real referral
-from `discord.com` land on one line rather than two.
-
-Reading-time grouping is the point of the ordering: classifying at ingest would
-bake today's rules into history, so a source added next month would only be
-labelled from next month. Grouping on read relabels everything that ever
-arrived. Unmatched hosts fall through to themselves: an unrecognised referrer
-sending real traffic is exactly what's worth noticing, and it's the prompt to
-name it.
+from `discord.com` land on one line rather than two. Grouping on read relabels
+everything that ever arrived. Unmatched hosts fall through to themselves: an
+unrecognised referrer sending real traffic is worth noticing, and it is the prompt
+to name it.
 
 ## Storage and retention
 
-Both systems write counters to `analytics_hourly`, keyed by **UTC** hour, so
-recent data has hourly resolution and one storage zone. `analytics_state` holds
-the log file's byte offset so re-running the ingest is idempotent and never
-double-counts. See [data-model](./data-model.md) for the table shapes.
+Counters are written to `analytics_hourly`, keyed by **UTC** hour, so recent data
+has hourly resolution and one storage zone. A closed visit is written when it
+closes. `analytics_daily`, the old UTC-day table, is no longer written. See
+[data-model](./data-model.md) for the table shapes.
 
 The dashboard does not sum `analytics_hourly` live. Jobs in the sync worker
 materialize it into two grains in `analytics_rollup` (every dimension and key)
-and `analytics_summary` (one additive figure per bucket: page views, loads,
-confirmed, completed, bots, probes, clicks, modules seen, and the dwell and
-modules-per-visit buckets):
+and `analytics_summary` (one additive figure per bucket: the visit classes,
+visitors, human pages, goals, the script's counters and the old request figures):
 
 | Grain | Bucket | Kept | Recomputed |
 |---|---|---|---|
@@ -289,15 +231,13 @@ Retention: hourly rows are kept `RETAIN_HOURLY_DAYS` (default 90). The nightly
 maintenance pass (`rollupAndPrune`) drops an hourly row only once its Berlin day is
 safely materialized in the day grain, and never half-prunes a day, so history past
 90 days survives at day resolution and a 1y range reads real data. Hour rollups
-older than 14 days are deleted. `analytics_daily`, the old UTC-day table, is
-legacy: retention still writes to it for older tooling, but nothing reads it.
+older than 14 days are deleted. The weekday-and-hour heatmap needs hourly rows, so
+it is empty for a window that reaches past the hourly retention.
 
 Read path: hour-unit ranges read the hour grain; day-unit ranges read the day grain
 when the reader's zone is Europe/Berlin. A day range in any other zone rebuilds
 its days from the hourly rows instead, which is limited to the hourly retention
-and flagged `range.approximateZone`. Legacy `analytics_daily` history was copied
-once into the day grain at the migration and is flagged
-`quality.approximateHistory`, because those days were cut in UTC.
+and flagged `range.approximateZone`.
 
 ## Which clock the dashboard reads in
 
@@ -330,25 +270,63 @@ The dashboard also compares each headline metric against the window immediately
 before it: the same number of buckets, ending exactly where the current window
 starts, so the two never overlap. The server computes the delta
 (`headline.<metric>.deltaPct`); the client only displays it. When the earlier
-window predates any data, or predates the metric (confirmed visits before
-`confirmationSince`), the comparison is omitted rather than zeroed, so a new
-install reads "no earlier data to compare" instead of −100%.
+window predates the first classified visit (`since`), the comparison is omitted
+rather than zeroed, so a new install reads "no earlier data to compare" instead
+of −100%.
 
 ## What the dashboard shows
 
-The Analytics screen in the CMS reads these blocks of one response:
+The Analytics screen in the CMS reads one report, `GET /api/cms/analytics`
+(contract: `packages/core/src/analytics-report.ts`):
 
-- **Headline tiles:** page views, confirmed visits, beacon coverage, sections per
-  visit, and median visit length, each with its delta and a sparkline.
-- **Section flow:** module sections in page order with seen rate, entries, exits,
-  dwell, the top module-to-module moves, modules per visit, and scroll depth per
-  area.
-- **Traffic quality:** coverage, confirmation rate, the funnel above, and why
-  requests were excluded (by rule id).
-- **Sources:** page views by `search`, `social`, `campaign`, `referral`, `direct`.
+- **Headline:** human visits, estimated visitors, pages per visit and the share of
+  human visits with interaction, each with its delta and a sparkline.
+- **Chart:** visits per bucket by class (high, likely, unknown, automated), with
+  buckets that stand far above the rest of the window marked.
+- **Who visits:** the split into human, unknown and automated, the requests by
+  class (including `objection` and `no_page`), the automated families with their
+  verified, declared or likely status, and the reasons and evidence behind the
+  classes.
+- **Sources and referrers:** by category and by referring site (human visits).
+- **Pages and journeys:** per page: views, entries, exits, exit rate and the next
+  pages. Then the most frequent page-to-page moves. From the script, pages that are
+  nav areas also show area views, median active time and scroll depth.
+- **Goals:** contact, guestbook, wave and outbound clicks, each with a rate, the
+  top source and the top entry page.
+- **Devices:** device, browser, OS and viewport; visit length and pages per visit;
+  a weekday-and-hour heatmap.
+- **Script:** named clicks, opened projects and sections seen.
+- **Insights:** short sentences for a traffic change, a new referrer, a page spike,
+  an exit-heavy page and an automation surge.
+- **Data notes:** whether the window is measured, partial or not comparable.
 
-The lists of referrers, paths, browsers, OS and devices, bots and probes sit below
-them. See [reference/http-api](../reference/http-api.md) for the response shape.
+See [reference/http-api](../reference/http-api.md) for the response.
+
+## What the numbers cannot tell
+
+- Visitor numbers are estimates. People who share an address and a browser are one
+  visit. One person on two devices is two visits.
+- A restart ends every open visit. A visitor can be counted twice on that day.
+- A visit cannot span midnight (Berlin). A new day starts a new visit.
+- Returning visitors across days cannot be measured, because no key outlives its
+  day.
+- A move to another page inside an open page is seen through the site's own data
+  request and through the script. With JavaScript on and the script off, the data
+  request alone carries it.
+- Open visits are counted when they close, so the dashboard trails real time by up
+  to the idle time of 30 minutes.
+- The classes are judgements, not facts. The header rules have not been checked
+  against real traffic yet.
+
+## The legacy view
+
+Counters from before the first classified visit were counted under the old method:
+requests, parsed from the reverse-proxy access log, with the old definitions of page
+views, bots and probes. `GET /api/cms/analytics/legacy` serves them as a separate
+view with a chart, totals and the top paths and referrers. They are never added to
+the new figures. A comparison that would cross the cutover is omitted. The
+`legacy.hasData` field of the report tells the dashboard whether to offer the view.
+Rebuilding history from a log is gone: the old data is kept as it is.
 
 ## Reading it without a mouse
 
@@ -360,32 +338,27 @@ the values were mouse-only by construction.
 
 The dashboard in the CMS reads these aggregates over a chosen time window and can
 clear a range (which reports how many rows it removed). It's read-only over
-anonymous counts; there's nothing personal to expose or protect. How to set the
-log ingest up in production is in
-[operations/analytics-ingestion](../operations/analytics-ingestion.md).
+anonymous counts. How to turn visit measurement on in production is in
+[operations/analytics](../operations/analytics.md).
 
 ## What still holds
 
-The visit model adds counters and a classifier; it does not add anything that can
-identify a person. These guarantees are unchanged:
+- **No tracking cookie.** No analytics endpoint sets a cookie. The only cookie is the
+  visitor's own opt-out, `lg_optout`, which holds a fixed value.
+- **No address, user agent or visit key is stored or logged.** The address is
+  processed in memory for the length of a visit and dropped. The API server's
+  request log carries no client address.
+- **No per-visitor row.** No session id, no stored hash and no analytics table with
+  a column that could hold an identifier.
+- **The script is silent when it should be.** It sends nothing when Do Not Track is
+  set, when the visitor opted out in Settings, in the CMS preview frame, or when the
+  site switched it off. The server also discards events from a request with an
+  objection.
 
-- **No cookies.** Neither `POST /api/pulse` nor the analytics endpoints set one,
-  and the tracker stores nothing on the device except the visitor's own opt-out
-  flag.
-- **No IPs stored.** The log parser discards the address field. The beacon route
-  uses the address only for a transient in-memory rate limit.
-- **No identifiers.** No session id, no hash of an address or user agent, no
-  per-visitor row. The visit is held in memory in the tab and sent as
-  self-contained counters.
-- **The beacon is silent when it should be.** It sends nothing when Do Not Track
-  is set, when the visitor opted out in Settings, in the CMS preview frame, or when
-  `navigator.webdriver` marks an automated browser.
-- **Burst detection reads log timestamps only** (plus the class each line already
-  got), never an address or any identifier.
-
-`apps/server/tests/privacy.test.ts` holds the first three: no analytics endpoint sets
-a cookie, no analytics table has a column that could hold an identifier, and keys
-written by ingesting a real log contain no IP-shaped strings.
+`apps/server/tests/privacy.test.ts` holds these: no analytics endpoint sets a
+cookie, no analytics table has a column that could hold an identifier, request logs
+carry no client address, nothing a visit writes holds an address, a user agent or a
+key, and the only visitor cookie name is the opt-out.
 
 ## The rest of the privacy posture
 
@@ -415,11 +388,3 @@ Impressum is a known German Abmahnung target. The fallback, if it ever bites or 
 the site turns commercial, is to add an Impressum then, ideally with a
 Zustellungsbevollmächtigter or c/o address so the home address stays private.
 
-## Upgrade path, kept in mind not built
-
-If unique visitors or richer dashboards ever become worth a small compliance
-nuance, the path is a self-hosted Umami or Plausible. Both are cookieless and
-avoid raw-IP retention, deriving a "unique visitor" from a short-lived daily
-IP+UA+salt hash. That's very likely fine under legitimate interest (Art. 6(1)(f))
-and is strengthened by self-hosting, but it's a notch less bulletproof than
-retaining nothing, which is why it isn't the default.

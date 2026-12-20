@@ -51,26 +51,6 @@ export function scrollDepthsReached(pct: number): ScrollDepth[] {
 export const SESSION_TAB_BUCKETS = ["1", "2", "3", "4+"] as const;
 export type SessionTabBucket = (typeof SESSION_TAB_BUCKETS)[number];
 
-/**
- * The success metric: of the confirmed visits (every `session_tabs` beacon, one
- * per completed visit), how many touched a second section. Sections are the
- * site's pages, so "2" and above means the visitor went past the one they
- * landed on. `rate` is null with no visits rather than a misleading 0.
- */
-export function secondPageFigure(rows: readonly { key: string; count: number }[]): {
-  visits: number;
-  reached: number;
-  rate: number | null;
-} {
-  let visits = 0;
-  let reached = 0;
-  for (const r of rows) {
-    visits += r.count;
-    if (r.key !== "1") reached += r.count;
-  }
-  return { visits, reached, rate: visits > 0 ? reached / visits : null };
-}
-
 export function sessionTabsBucket(n: number): SessionTabBucket {
   if (n <= 1) return "1";
   if (n === 2) return "2";
@@ -213,9 +193,8 @@ export const VIEW_RANGES = [
 export const MAX_CUSTOM_RANGE_DAYS = 400;
 
 /**
- * The engagement dimensions written to `analytics_daily` (alongside the
- * log-derived path/referrer/browser/os/device). Section ids are validated
- * against the live nav at record time, not hard-coded here.
+ * The dimensions the in-page script reports. Section ids are validated against
+ * the live nav at record time, not hard-coded here.
  */
 export const ENGAGEMENT_DIMENSIONS = [
   "tab", // a section became active            → key: <sectionId>
@@ -258,11 +237,9 @@ export const RETIRED_ENGAGEMENT_DIMENSIONS: readonly EngagementDimension[] = [
 ];
 
 /**
- * The dimensions derived from the access log, by the server, after the fact.
- *
- * Separate from the engagement list because they answer different questions and
- * only one of them can lie. The log records what a *request* claimed; the beacon
- * records that a browser actually ran. Neither knows who.
+ * The request-level dimensions of the old model, read from the access log. Nothing
+ * writes them any more. They stay in the vocabulary because stored history still
+ * carries them and the legacy view reads them.
  */
 export const LOG_DIMENSIONS = [
   "path", // a page was served                    → key: <path>
@@ -294,20 +271,6 @@ export type LogDimension = (typeof LOG_DIMENSIONS)[number];
  */
 export const ANALYTICS_DIMENSIONS = [...LOG_DIMENSIONS, ...ENGAGEMENT_DIMENSIONS, ...VISIT_DIMENSIONS] as const;
 export type AnalyticsDimension = (typeof ANALYTICS_DIMENSIONS)[number];
-
-/**
- * Where each headline metric is measured. `log` counts requests the server saw;
- * `script` counts what the in-page tracker reported, so it only ever includes
- * browsers that ran JavaScript.
- */
-export const METRIC_SOURCES = {
-  pageviews: "log",
-  sections: "script",
-  clicks: "script",
-  visitLength: "script",
-  bots: "log",
-  probes: "log",
-} as const;
 
 /**
  * What an automated browser sends instead of events: one signal that it is one.

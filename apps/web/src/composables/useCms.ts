@@ -217,7 +217,10 @@ const now = nowList.items;
     legacyFailed,
     loadLegacy,
     setLegacyOpen,
-  } = useAnalytics({ tab, cms, authed, flash, guarded, params, setParams });
+    referrerRules,
+    addReferrerRule,
+    removeReferrerRule,
+  } = useAnalytics({ tab, cms, authed, flash, guarded, autosave, params, setParams });
 
 function emptyL(): Localized {
   return { en: "" };
@@ -536,6 +539,9 @@ onMounted(() => {
     legacyFailed,
     loadLegacy,
     setLegacyOpen,
+    referrerRules,
+    addReferrerRule,
+    removeReferrerRule,
     pick,
     previewArea,
     previewKey,

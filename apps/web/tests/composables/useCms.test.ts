@@ -345,6 +345,67 @@ describe("analytics window", () => {
   });
 });
 
+describe("referrer rules", () => {
+  const rule = { match: "steamcommunity.com", label: "Steam" };
+
+  it("loads the stored rules from the report", async () => {
+    vi.spyOn(cms, "analytics").mockResolvedValue({ ...emptyAnalytics(), referrerRules: [rule] });
+    const { api } = mountCms();
+    api().pick("analytics");
+    await flushPromises();
+    expect(api().referrerRules.value).toEqual([rule]);
+  });
+
+  it("saves the whole list, so a new rule never replaces the existing ones", async () => {
+    const load = vi.spyOn(cms, "analytics").mockResolvedValue({ ...emptyAnalytics(), referrerRules: [rule] });
+    const put = vi.spyOn(cms, "put").mockResolvedValue({} as never);
+    const { api } = mountCms();
+    api().pick("analytics");
+    await flushPromises();
+    expect(put).not.toHaveBeenCalled();
+    const loads = load.mock.calls.length;
+
+    api().addReferrerRule();
+    const added = api().referrerRules.value[1]!;
+    added.match = " chatgpt.com ";
+    added.label = "ChatGPT";
+    await settleSaves();
+    await new Promise((r) => setTimeout(r, 1500));
+    await flushPromises();
+
+    const call = put.mock.calls.find((c) => c[0] === "referrer-rules");
+    expect(call?.[1]).toEqual({ rules: [rule, { match: "chatgpt.com", label: "ChatGPT" }] });
+    expect(load.mock.calls.length).toBeGreaterThan(loads);
+  });
+
+  it("keeps a half-typed rule local until it has both fields", async () => {
+    vi.spyOn(cms, "analytics").mockResolvedValue({ ...emptyAnalytics(), referrerRules: [rule] });
+    const put = vi.spyOn(cms, "put").mockResolvedValue({} as never);
+    const { api } = mountCms();
+    api().pick("analytics");
+    await flushPromises();
+
+    api().addReferrerRule();
+    api().referrerRules.value[1]!.match = "example.org";
+    await new Promise((r) => setTimeout(r, 1500));
+    await flushPromises();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("removing a rule saves the list without it", async () => {
+    vi.spyOn(cms, "analytics").mockResolvedValue({ ...emptyAnalytics(), referrerRules: [rule] });
+    const put = vi.spyOn(cms, "put").mockResolvedValue({} as never);
+    const { api } = mountCms();
+    api().pick("analytics");
+    await flushPromises();
+
+    api().removeReferrerRule(0);
+    await new Promise((r) => setTimeout(r, 1500));
+    await flushPromises();
+    expect(put.mock.calls.find((c) => c[0] === "referrer-rules")?.[1]).toEqual({ rules: [] });
+  });
+});
+
 describe("analytics window in the URL", () => {
   it("a deep link restores the range on the very first load", async () => {
     await withHash("#analytics?hours=168");

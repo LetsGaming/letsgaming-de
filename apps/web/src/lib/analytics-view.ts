@@ -517,7 +517,6 @@ const REASON_LABELS: Record<string, string> = {
   "referer-self-http": "Referrer claims this site over plain http",
   "referer-spam": "Came with a spam referrer",
   "hdr-no-fetch-metadata": "Claims to be a current browser but sent none of the headers one sends",
-  "hdr-not-navigation": "Page request that does not look like a browser opening a page",
   "hdr-no-accept-language": "Sent no language preference",
   "not-via-cdn": "Did not arrive through the site's CDN",
   "rate-limit": "Sent requests faster than a person can",

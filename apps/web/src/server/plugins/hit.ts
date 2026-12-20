@@ -1,4 +1,5 @@
 import { hasObjection, type HitReport } from "@lg/core";
+import type { H3Event } from "h3";
 
 /**
  * Report each answered page request to the API server, which measures visits.
@@ -38,7 +39,11 @@ export default defineNitroPlugin((nitro) => {
   const key = process.env.ANALYTICS_INGEST_KEY;
   if (!api || !key) return;
 
-  nitro.hooks.hook("afterResponse", (event) => {
+  const REPORTED = "lgHitReported";
+
+  const report = (event: H3Event, status: number): void => {
+    if (event.context[REPORTED]) return;
+    event.context[REPORTED] = true;
     const header = (name: string): string | undefined => getRequestHeader(event, name);
     let path = event.path || "/";
     let soft = false;
@@ -51,8 +56,9 @@ export default defineNitroPlugin((nitro) => {
     } else if (NOT_A_PAGE.test(path.split("?")[0] ?? "/")) {
       return;
     }
-    const peer = event.node.req.socket.remoteAddress;
-    if (!peer) return;
+    // No address means a local pipe or unix socket (the Nuxt dev server reaches
+    // this process that way), which only something on this machine can open.
+    const peer = event.node.req.socket.remoteAddress ?? "127.0.0.1";
     const forwardedFor = header("x-forwarded-for");
     const cfConnectingIp = header("cf-connecting-ip");
 
@@ -61,7 +67,7 @@ export default defineNitroPlugin((nitro) => {
     const record: HitReport = {
       method: event.method,
       path,
-      status: getResponseStatus(event),
+      status,
       ua: header("user-agent") ?? "",
       referrer: header("referer") ?? "",
       peer,
@@ -81,5 +87,15 @@ export default defineNitroPlugin((nitro) => {
       body: JSON.stringify(record),
       signal: AbortSignal.timeout(REPORT_TIMEOUT_MS),
     }).catch(() => {});
+  };
+
+  nitro.hooks.hook("afterResponse", (event) => report(event, getResponseStatus(event)));
+  // A request that ends in an error (a page that does not exist, a scanner's
+  // probe) never reaches afterResponse, and those are the requests that show
+  // automation most clearly.
+  nitro.hooks.hook("error", (error, context) => {
+    if (!context.event) return;
+    const status = (error as { statusCode?: unknown }).statusCode;
+    report(context.event, typeof status === "number" ? status : 500);
   });
 });

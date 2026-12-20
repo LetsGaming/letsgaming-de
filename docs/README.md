@@ -18,8 +18,8 @@ If you're new to the project, read [OVERVIEW](./OVERVIEW.md) then
   and how to cut a release.
 - [SECURITY](./SECURITY.md) is the auth model, upload handling, and how to
   report something.
-- [GLOSSARY](./GLOSSARY.md) is the analytics and dashboard vocabulary (confirmed
-  visit, beacon coverage, traffic class, rollup grain). The wider project
+- [GLOSSARY](./GLOSSARY.md) is the analytics and dashboard vocabulary (visit,
+  visit class, objection, rollup grain). The wider project
   vocabulary is in [concepts/glossary](./concepts/glossary.md).
 
 ## Folders
@@ -34,7 +34,7 @@ Each folder has its own README with a one-line index.
 - [guides/](./guides/README.md) is task-oriented: using the CMS, and extending
   the site (adding a source, a module, or a nav node).
 - [operations/](./operations/README.md) is running it in production: deployment,
-  analytics ingestion, backups, and troubleshooting.
+  analytics, backups, and troubleshooting.
 - [adr/](./adr/README.md) is the decision log: short, dated notes on the choices
   that were expensive to reverse.
 

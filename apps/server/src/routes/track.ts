@@ -1,19 +1,21 @@
 /**
- * Engagement tracking relay (PROJECT.md §9, privacy addendum).
+ * Events from the in-page script.
  *
- * The public site sends small, cookieless (endpoint deliberately named neutrally so tracker-blockers do not match it) `navigator.sendBeacon` payloads
- * describing *anonymous, already-bucketed* engagement: which section was
- * viewed, for how long (bucketed), where the visitor moved to/from, how far
- * they scrolled, and named clicks. This endpoint validates every event against
- * the shared vocabulary and the live nav, then increments aggregate counters.
+ * The public site posts small, already-bucketed events with `navigator.sendBeacon`:
+ * which area and section came into view, visible time (bucketed), scroll depth,
+ * named clicks, and one signal that someone is there. This endpoint validates
+ * every event against the shared vocabulary and the live nav, increments
+ * counters, and hands the events to the visit assembler as evidence for the open
+ * visit of the same client. The path is named neutrally so content blockers that
+ * match on names leave it alone.
  *
- * Privacy properties, by construction:
- *   - no cookie is read or set; no session id; no identifier of any kind.
- *   - the client IP is used only for a transient in-memory rate limit and is
- *     never stored (same posture as the contact relay).
- *   - only counters are written (day, dimension, key): never raw event rows,
- *     so a single visit can't be reconstructed.
- *   - the day is assigned by the server; the client sends no timestamps.
+ * By construction:
+ *   - no cookie is set and the payload carries no identifier. The opt-out cookie
+ *     and the DNT and GPC headers are read, and any of them drops the request.
+ *   - the client address is used in memory for the rate limit and to find the
+ *     open visit, and is never stored.
+ *   - only counters are written, never event rows.
+ *   - the time bucket is assigned by the server; the client sends no timestamps.
  */
 
 import { type EngagementDimension, type NavNode, hasObjection, validateTrackEvent } from "@lg/core";
@@ -39,7 +41,7 @@ function collectNavIds(nodes: NavNode[], into: Set<string> = new Set()): Set<str
   return into;
 }
 
-/** Tiny in-memory limiter (no IP stored): cap beacons per client per window. */
+/** Tiny in-memory limiter (no IP stored): cap posts per client per window. */
 class Limiter {
   private hits = new Map<string, number[]>();
   private lastSweep = 0;
