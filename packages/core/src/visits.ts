@@ -189,6 +189,21 @@ export function parsePairKey(key: string): { kind: "es" | "gs" | "ge"; a: string
   return { kind, a, b };
 }
 
+/** The one cookie the site sets for a visitor: their own opt-out, a fixed value, no identifier. */
+export const OPTOUT_COOKIE = "lg_optout";
+export const OPTOUT_COOKIE_VALUE = "1";
+
+/**
+ * Whether a request objects to being measured: Do Not Track, Global Privacy
+ * Control, or the opt-out cookie. `header` returns a request header by lower-case name.
+ */
+export function hasObjection(header: (name: string) => string | undefined): boolean {
+  if (header("dnt") === "1" || header("sec-gpc") === "1") return true;
+  const cookie = header("cookie");
+  if (!cookie) return false;
+  return cookie.split(";").some((part) => part.trim() === `${OPTOUT_COOKIE}=${OPTOUT_COOKIE_VALUE}`);
+}
+
 export const isDwellBucket = (k: string): k is DwellBucket => (DWELL_BUCKETS as readonly string[]).includes(k);
 
 /**
