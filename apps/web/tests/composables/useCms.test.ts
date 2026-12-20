@@ -2,12 +2,9 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import { cms } from "../../src/lib/cms";
-import { HEADLINE_METRICS, METRIC_SOURCES } from "@lg/core";
 import type {
-  AnalyticsChart,
-  AnalyticsHeadline,
-  AnalyticsResponseFull,
-  HeadlineMetric,
+  AnalyticsReport,
+  ReportMetric,
   Localized,
   SiteContent,
   SiteView,
@@ -78,7 +75,7 @@ describe("which panel is open", () => {
     expect(api().tab.value).toBe("dashboard");
   });
 
-  it("restores the panel named by the URL on load — the reload complaint", async () => {
+  it("restores the panel named by the URL on load, the reload complaint", async () => {
     await withHash("#posts");
     const { api } = mountCms();
     await flushPromises();
@@ -150,69 +147,37 @@ describe("which panel is open", () => {
 // the point of the exercise: the fixtures were the third place the API shape was
 // being asserted without being checked.
 
-const emptyChart = (): AnalyticsChart => ({
-  unit: "hour",
-  pageviews: [],
-  sections: [],
-  clicks: [],
-  visitLength: [],
-  bots: [],
-  probes: [],
-});
-
-const headlineMetric = (over: Partial<HeadlineMetric> = {}): HeadlineMetric => ({
+const metric = (over: Partial<ReportMetric> = {}): ReportMetric => ({
   total: 0,
   previous: null,
   deltaPct: null,
   series: [],
-  measured: true,
-  previousMeasured: false,
   ...over,
 });
 
-const emptyHeadline = (): AnalyticsHeadline =>
-  Object.fromEntries(HEADLINE_METRICS.map((id) => [id, headlineMetric()])) as AnalyticsHeadline;
-
-const emptyAnalytics = (): AnalyticsResponseFull => ({
-  range: { from: "2026-07-17T00", to: "2026-07-17T12", hours: 12, unit: "hour", timeZone: "UTC", previous: null },
-  paths: [],
-  referrers: [],
-  browsers: [],
-  os: [],
-  devices: [],
-  bots: [],
-  probes: [],
-  visits: { total: 0, previous: null, source: "script", measured: true },
-  completedVisits: { total: 0, previous: null, source: "script" },
-  pageviews: { total: 0, previous: null, source: "log" },
-  secondPage: { visits: 0, reached: 0, rate: null, source: "script" },
-  metricSources: METRIC_SOURCES,
-  referrerRules: [],
-  chart: emptyChart(),
-  engagement: {
-    tabs: [], exits: [], transitions: [], dwell: [], scroll: [],
-    sessionTabs: [], sessionDwell: [], clicks: [], projects: [],
-    viewport: [], theme: [],
-  },
-  headline: emptyHeadline(),
-  quality: {
-    funnel: { requests: 0, probes: 0, bots: 0, unverified: 0, loads: 0, confirmed: 0, completed: 0 },
-    coverage: null,
-    confirmationRate: null,
-    confirmationSince: null,
-    measured: false,
-    partiallyMeasured: false,
-    exclusions: [],
-    approximateHistory: false,
-  },
-  sections: {
-    loads: 0,
-    modules: [],
-    flow: [],
-    sessionModules: [],
-    scrollDepth: [],
-  },
+const emptyAnalytics = (): AnalyticsReport => ({
+  range: { from: "2026-07-17", to: "2026-07-17", hours: 24, unit: "day", timeZone: "UTC", previous: null },
+  since: null,
+  measured: false,
+  partial: false,
+  headline: { humanVisits: metric(), visitors: metric(), pagesPerVisit: metric(), engagedShare: metric() },
+  chart: { buckets: [], high: [], likely: [], unknown: [], automated: [], anomalies: [] },
+  traffic: { visits: { high: 0, likely: 0, unknown: 0, likely_auto: 0, auto: 0 }, requests: [] },
+  automated: { families: [], reasons: [] },
+  evidence: [],
   sources: { total: 0, rows: [] },
+  referrers: [],
+  referrerRules: [],
+  pages: [],
+  flows: [],
+  goals: [],
+  devices: { device: [], browser: [], os: [], viewport: [] },
+  visitLength: [],
+  visitPages: [],
+  when: null,
+  script: { enabled: true, clicks: [], projects: [], sections: [] },
+  insights: [],
+  legacy: { hasData: false },
 });
 
 const L = (en: string): Localized => ({ en });
@@ -288,7 +253,7 @@ describe("analytics refresh", () => {
     expect(load.mock.calls.length).toBe(afterFail);
   });
 
-  it("a read never invalidates the preview — that's a save's job", async () => {
+  it("a read never invalidates the preview, that's a save's job", async () => {
     vi.spyOn(cms, "analytics").mockResolvedValue(emptyAnalytics());
     const { api } = mountCms();
     await flushPromises();
@@ -305,32 +270,7 @@ describe("analytics refresh", () => {
   });
 });
 
-describe("analytics headline figures", () => {
-  it("keeps the server's deltas as given and charts confirmed visits from the headline series", async () => {
-    vi.spyOn(cms, "analytics").mockResolvedValue({
-      ...emptyAnalytics(),
-      headline: {
-        ...emptyHeadline(),
-        confirmedVisits: headlineMetric({
-          total: 40,
-          previous: 20,
-          deltaPct: 100,
-          series: [0, 10, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          previousMeasured: true,
-        }),
-      },
-    });
-    const { api } = mountCms();
-    api().pick("analytics");
-    await flushPromises();
-
-    expect(api().analytics.value?.headline.confirmedVisits.deltaPct).toBe(100);
-    api().metric.value = "visits";
-    await flushPromises();
-    expect(api().chart.value?.total).toBe(40);
-    expect(api().chart.value?.layers.map((l) => l.key)).toEqual(["visits"]);
-  });
-
+describe("analytics window", () => {
   it("remembers the clock picked in Settings across panels", async () => {
     localStorage.removeItem("lg-cms-analytics-zone");
     vi.spyOn(cms, "analytics").mockResolvedValue(emptyAnalytics());
@@ -343,156 +283,99 @@ describe("analytics headline figures", () => {
     expect(localStorage.getItem("lg-cms-analytics-zone")).toBe("utc");
     localStorage.removeItem("lg-cms-analytics-zone");
   });
-});
-describe("analytics dimension filtering", () => {
-  it("selecting a row sends dim/key on the next request", async () => {
+
+  it("asks for 30 days by default and never sends the retired filters", async () => {
     const load = vi.spyOn(cms, "analytics").mockResolvedValue(emptyAnalytics());
     const { api } = mountCms();
     api().pick("analytics");
     await flushPromises();
 
-    api().selectDimension("referrer", "Bing");
-    await flushPromises();
-
-    const last = load.mock.calls.at(-1)?.[0];
-    expect(last).toMatchObject({ dim: "referrer", key: "Bing" });
-    expect(api().filterDim.value).toBe("referrer");
-    expect(api().filterKey.value).toBe("Bing");
+    const first = load.mock.calls[0]?.[0];
+    expect(first).toMatchObject({ hours: 720 });
+    expect(first).not.toHaveProperty("dim");
+    expect(first).not.toHaveProperty("at");
   });
 
-  it("selecting the same row again clears the filter", async () => {
-    vi.spyOn(cms, "analytics").mockResolvedValue(emptyAnalytics());
+  it("a custom span replaces the hours and a preset brings them back", async () => {
+    const load = vi.spyOn(cms, "analytics").mockResolvedValue(emptyAnalytics());
     const { api } = mountCms();
     api().pick("analytics");
     await flushPromises();
 
-    api().selectDimension("browser", "Firefox");
+    api().setCustomRange("2026-07-01", "2026-07-10");
     await flushPromises();
-    api().selectDimension("browser", "Firefox");
-    await flushPromises();
+    expect(load.mock.calls.at(-1)?.[0]).toMatchObject({ from: "2026-07-01", to: "2026-07-10" });
+    expect(load.mock.calls.at(-1)?.[0]).not.toHaveProperty("hours");
 
-    expect(api().filterDim.value).toBeNull();
-    expect(api().filterKey.value).toBeNull();
+    api().setRange(168);
+    await flushPromises();
+    expect(load.mock.calls.at(-1)?.[0]).toMatchObject({ hours: 168 });
+    expect(api().customRange.value).toBeNull();
   });
 
-  it("a stale response never overwrites a newer one, in either order", async () => {
+  it("a stale response never overwrites a newer one", async () => {
     const load = vi.spyOn(cms, "analytics");
-    let resolveFirst!: (v: AnalyticsResponseFull) => void;
-    load.mockImplementationOnce(
-      () => new Promise((resolve) => (resolveFirst = resolve)),
-    );
+    let resolveFirst!: (v: AnalyticsReport) => void;
+    load.mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)));
     const { api } = mountCms();
     api().pick("analytics");
-    // The mount-time load is now in flight, unresolved.
 
     const second = { ...emptyAnalytics(), range: { ...emptyAnalytics().range, hours: 999 } };
     load.mockResolvedValueOnce(second);
     api().refreshAnalytics();
     await flushPromises();
-    // The second (later) request has already landed.
     expect(api().analytics.value?.range.hours).toBe(999);
 
-    // The first, slower request resolves last, it must be ignored.
     resolveFirst(emptyAnalytics());
     await flushPromises();
     expect(api().analytics.value?.range.hours).toBe(999);
   });
 
-  it("changing the range clears a bucket selection but keeps a dimension filter", async () => {
+  it("fetches the old view only once it is opened", async () => {
     vi.spyOn(cms, "analytics").mockResolvedValue(emptyAnalytics());
+    const legacy = vi.spyOn(cms, "analyticsLegacy").mockResolvedValue({} as never);
     const { api } = mountCms();
     api().pick("analytics");
     await flushPromises();
+    expect(legacy).not.toHaveBeenCalled();
 
-    api().setAt("2026-07-17T10");
-    api().selectDimension("os", "Windows");
+    api().setLegacyOpen(true);
     await flushPromises();
-    expect(api().at.value).toBe("2026-07-17T10");
-
-    api().setRange(24 * 7);
-    await flushPromises();
-    expect(api().at.value).toBeNull();
-    expect(api().filterDim.value).toBe("os");
-    expect(api().filterKey.value).toBe("Windows");
-  });
-
-  it("clearing the filter chip drops both params and refetches", async () => {
-    const load = vi.spyOn(cms, "analytics").mockResolvedValue(emptyAnalytics());
-    const { api } = mountCms();
-    api().pick("analytics");
-    await flushPromises();
-
-    api().selectDimension("device", "mobile");
-    await flushPromises();
-    expect(api().chips.value.some((c) => c.id === "filter")).toBe(true);
-
-    api().clearDimensionFilter();
-    await flushPromises();
-    expect(api().filterDim.value).toBeNull();
-    expect(api().chips.value.some((c) => c.id === "filter")).toBe(false);
-    const last = load.mock.calls.at(-1)?.[0];
-    expect(last).not.toHaveProperty("dim");
+    expect(legacy).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("analytics filters in the URL", () => {
-  it("a deep link with a dimension filter restores it on the very first load", async () => {
-    await withHash("#analytics?hours=168&dim=referrer&key=Bing");
+describe("analytics window in the URL", () => {
+  it("a deep link restores the range on the very first load", async () => {
+    await withHash("#analytics?hours=168");
     const load = vi.spyOn(cms, "analytics").mockResolvedValue(emptyAnalytics());
     const { api } = mountCms();
     await flushPromises();
 
-    expect(api().filterDim.value).toBe("referrer");
-    expect(api().filterKey.value).toBe("Bing");
     expect(api().rangeHours.value).toBe(168);
-    // The very first request (not a later refetch) already carries it,
-    // proves the restore happened before the mount-time load, not after.
-    const first = load.mock.calls[0]?.[0];
-    expect(first).toMatchObject({ dim: "referrer", key: "Bing", hours: 168 });
+    expect(load.mock.calls[0]?.[0]).toMatchObject({ hours: 168 });
   });
 
-  it("selecting a filter writes it into the hash", async () => {
+  it("choosing a range writes it into the hash, and the default stays bare", async () => {
     vi.spyOn(cms, "analytics").mockResolvedValue(emptyAnalytics());
     const { api } = mountCms();
     api().pick("analytics");
     await flushPromises();
 
-    api().selectDimension("browser", "Firefox");
+    api().setRange(168);
     await flushPromises();
-    expect(window.location.hash).toContain("dim=browser");
-    expect(window.location.hash).toContain("key=Firefox");
+    expect(window.location.hash).toContain("hours=168");
+    api().setRange(720);
+    await flushPromises();
+    expect(window.location.hash).not.toContain("hours=");
   });
 
-  it("an unknown dimension in a hand-typed hash is dropped rather than sent as-is", async () => {
-    await withHash("#analytics?dim=not-a-real-dimension&key=x");
+  it("a malformed custom span in the hash is ignored", async () => {
+    await withHash("#analytics?from=yesterday&to=today");
     vi.spyOn(cms, "analytics").mockResolvedValue(emptyAnalytics());
     const { api } = mountCms();
     await flushPromises();
-
-    expect(api().filterDim.value).toBeNull();
-    expect(api().filterKey.value).toBeNull();
-  });
-
-  it("Back after a filter removes it, and the analytics reload with the prior state", async () => {
-    const load = vi.spyOn(cms, "analytics").mockResolvedValue(emptyAnalytics());
-    const { api } = mountCms();
-    api().pick("analytics");
-    await flushPromises();
-
-    api().selectDimension("os", "Windows");
-    await flushPromises();
-    expect(api().filterDim.value).toBe("os");
-
-    // What the browser does on Back for a `pushState` entry: the URL reverts,
-    // `popstate` fires, no `hashchange`, since nothing assigned `location.hash`.
-    window.history.back();
-    window.dispatchEvent(new PopStateEvent("popstate"));
-    await flushPromises();
-
-    expect(api().filterDim.value).toBeNull();
-    expect(api().filterKey.value).toBeNull();
-    const last = load.mock.calls.at(-1)?.[0];
-    expect(last).not.toHaveProperty("dim");
+    expect(api().customRange.value).toBeNull();
   });
 });
 
@@ -560,7 +443,7 @@ describe("layout: one move, three ways to ask for it", () => {
     expect(areaIds(api(), "home")).toEqual(["projects", "gallery", "hero"]);
   });
 
-  it("drags into Hidden — that's what taking it off the site is", async () => {
+  it("drags into Hidden, that's what taking it off the site is", async () => {
     const { api } = mountCms();
     await flushPromises();
     api().dropModule({ from: "home", to: "hidden", oldIndex: 0, newIndex: 0 });
@@ -568,7 +451,7 @@ describe("layout: one move, three ways to ask for it", () => {
     expect(api().hiddenModules.value).toEqual(["hero", "gallery", "guestbook"]);
   });
 
-  it("↑/↓ still does exactly what it did — same list, one step", async () => {
+  it("↑/↓ still does exactly what it did, same list, one step", async () => {
     const { api } = mountCms();
     await flushPromises();
     api().moveModule(0, 1, -1);

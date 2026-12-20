@@ -12,7 +12,7 @@ import { STORAGE_KEY, type ModerationAction } from "@lg/core";
 // to return them, so a route that drifts is a compile error over there.
 import type {
   Asset,
-  AnalyticsResponse,
+  AnalyticsReport,
   AssetDetail,
   AssetFolderResponse,
   AssetListResponse,
@@ -20,6 +20,7 @@ import type {
   ClearAnalyticsResponse,
   CmsContentResponse,
   GuestbookListResponse,
+  LegacyReport,
   MarkdownAssetResponse,
   MarkdownSourceResponse,
   MeResponse,
@@ -31,6 +32,28 @@ import type {
 } from "@lg/core";
 import { apiBase } from "./api";
 import type { SectionsResponse } from "./sectionStats";
+
+/** The window an analytics request asks for: a rolling number of hours or a from/to span. */
+export interface AnalyticsWindow {
+  hours?: number;
+  tz?: string;
+  from?: string;
+  to?: string;
+}
+
+function analyticsQuery(opts: AnalyticsWindow): URLSearchParams {
+  const q = new URLSearchParams();
+  // A custom span replaces the rolling window; the server takes only one of them.
+  if (opts.from && opts.to) {
+    q.set("from", opts.from);
+    q.set("to", opts.to);
+  } else if (opts.hours) {
+    q.set("hours", String(opts.hours));
+  }
+  // Day buckets are a wall-clock fact in this zone, so it cannot be a display-time transform.
+  if (opts.tz) q.set("tz", opts.tz);
+  return q;
+}
 
 export type GuestbookTab = "pending" | "approved" | "rejected";
 export type GuestbookCounts = Record<GuestbookTab, number>;
@@ -174,42 +197,16 @@ export const cms = {
       handle<{ repos: { name: string; description?: string; language?: string; pinned: boolean }[] }>,
     ),
 
-  analytics: (
-    opts: {
-      hours?: number;
-      tz?: string;
-      at?: string;
-      from?: string;
-      to?: string;
-      dim?: string;
-      key?: string;
-    } = {},
-  ) => {
-    const q = new URLSearchParams();
-    // A custom from/to span replaces the rolling `hours` window, the two are
-    // mutually exclusive on the server, so only one is ever sent.
-    if (opts.from && opts.to) {
-      q.set("from", opts.from);
-      q.set("to", opts.to);
-    } else if (opts.hours) {
-      q.set("hours", String(opts.hours));
-    }
-    // Narrow the lists (not the chart) to one bucket, what a click on the
-    // chart sends.
-    if (opts.at) q.set("at", opts.at);
-    // Day columns are grouped server-side in this zone, a day boundary is a
-    // wall-clock fact, so it can't be a display-time transform.
-    if (opts.tz) q.set("tz", opts.tz);
-    // A dimension filter, a click on a row (e.g. a referrer). Both-or-neither.
-    if (opts.dim && opts.key) {
-      q.set("dim", opts.dim);
-      q.set("key", opts.key);
-    }
-    return fetch(`${apiBase}/api/cms/analytics?${q}`, {
+  analytics: (opts: AnalyticsWindow = {}) =>
+    fetch(`${apiBase}/api/cms/analytics?${analyticsQuery(opts)}`, {
       headers: headers(false),
       credentials: "include",
-    }).then(handle<AnalyticsResponse>);
-  },
+    }).then(handle<AnalyticsReport>),
+  analyticsLegacy: (opts: AnalyticsWindow = {}) =>
+    fetch(`${apiBase}/api/cms/analytics/legacy?${analyticsQuery(opts)}`, {
+      headers: headers(false),
+      credentials: "include",
+    }).then(handle<LegacyReport>),
   clearAnalytics: (range: string) =>
     fetch(`${apiBase}/api/cms/analytics/clear`, {
       method: "POST",
