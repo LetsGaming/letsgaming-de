@@ -36,6 +36,7 @@ function useTrackingStarted() {
 export function useSiteState() {
   const theme = useTheme();
   const trackingStarted = useTrackingStarted();
+  const scriptEnabled = useRuntimeConfig().public.analyticsScript !== "off";
 
   /**
    * Seed shared state from the SSR'd nav. Idempotent, whichever component's
@@ -49,7 +50,7 @@ export function useSiteState() {
     theme.value = isTheme(applied) ? applied : DEFAULT_THEME;
     const section = area ?? nav[0]?.id ?? AREA.home;
     if (!trackingStarted.value) {
-      initTracking(section, theme.value);
+      initTracking(section, scriptEnabled);
       trackingStarted.value = true;
     } else {
       // A client-side route change mounts the next area: close out the one before.

@@ -139,7 +139,7 @@ services:
       API_URL: http://server:8787
       # Presented to the server with each reported page request (visit measurement).
       ANALYTICS_INGEST_KEY: ${ANALYTICS_INGEST_KEY:-}
-      ANALYTICS_SCRIPT: ${ANALYTICS_SCRIPT:-on}
+      NUXT_PUBLIC_ANALYTICS_SCRIPT: ${ANALYTICS_SCRIPT:-on}
     volumes:
       # Read-only: web reads the store the server writes. WAL lets this reader see
       # committed writes without blocking the writer.
