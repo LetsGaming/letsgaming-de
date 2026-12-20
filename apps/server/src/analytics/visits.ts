@@ -1,0 +1,301 @@
+/**
+ * The visit assembler: groups requests from one client into a visit, in memory,
+ * and turns the visit into counters when it ends.
+ *
+ * The grouping key is an HMAC of the client address and user agent under a random
+ * salt that exists only in this process and is replaced every Berlin day. The key,
+ * the address and the user agent are never written anywhere: not to the store, not
+ * to a log, not into a counter key. When a visit closes, `visitCounters` in
+ * @lg/core is the only path to the store, and it emits coarse, allow-listed values.
+ *
+ * Consequences that are accepted and shown on the dashboard: a restart ends every
+ * open visit early, a visit cannot span midnight, and two people behind one
+ * address with the same browser are one visit.
+ */
+
+import { createHmac, randomBytes } from "node:crypto";
+import {
+  HOUR_GRAIN_VISIT_DIMENSIONS,
+  MAX_OPEN_VISITS,
+  MAX_VISIT_PAGES,
+  VISIT_IDLE_MS,
+  classifyVisit,
+  isHumanClass,
+  pathKey,
+  visitCounters,
+  type Goal,
+  type HitRecord,
+  type VisitDimension,
+} from "@lg/core";
+import { ROLLUP_TIME_ZONE, bucketDay, hourBucket, localDayStartMs, type HourlyHit } from "@lg/db";
+import { parseUserAgent, pathOf, referrerKeyOf, type ParsedUA } from "./normalize.js";
+import { HEADER_RULE, SOFT_REASONS, signalOf } from "./signals.js";
+import { sourceOf } from "./source.js";
+
+const HOUR_MS = 3_600_000;
+/** Page requests a person does not make in one minute. */
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_PAGES = 30;
+/** A single visit never writes more request counters than this. */
+const MAX_REQUEST_COUNTERS = 1000;
+
+/** Requests the page itself makes once its script runs. */
+const FUNCTIONAL_API = /^\/api\/(presence|module\/|music\/day|playtime\/day)/;
+const GOAL_ROUTES: readonly { path: RegExp; goal: Goal }[] = [
+  { path: /^\/api\/contact$/, goal: "contact" },
+  { path: /^\/api\/guestbook$/, goal: "guestbook" },
+  { path: /^\/api\/reactions\/wave$/, goal: "wave" },
+];
+/** Named clicks that leave the site for a profile or a repository. */
+const OUTBOUND_CLICKS: ReadonlySet<string> = new Set(["social", "github-profile", "hero-github", "project", "featured"]);
+
+export interface ApiCall {
+  ip: string;
+  ua: string;
+  method: string;
+  path: string;
+  status: number;
+}
+
+export interface ScriptEvent {
+  dimension: string;
+  key: string;
+}
+
+export interface VisitAssemblerOptions {
+  record: (hits: HourlyHit[]) => void;
+  ownHost?: string;
+  expectCdn?: boolean;
+  /** True or false when the operator of a declared crawler publishes its addresses, null when not. */
+  verify?: (ua: string, ip: string) => boolean | null;
+  now?: () => number;
+}
+
+interface OpenVisit {
+  first: number;
+  last: number;
+  pages: string[];
+  pageCount: number;
+  requests: number;
+  source: string;
+  referrer: string;
+  agent: ParsedUA | null;
+  declared?: { family: string; rule: string };
+  verified?: boolean | null;
+  reasons: Set<string>;
+  navHeaders: boolean;
+  scriptRan: boolean;
+  interacted: boolean;
+  goals: Set<Goal>;
+  recentPages: number[];
+}
+
+/** The hour bucket that stands for a whole Berlin day: local noon, on any day length. */
+export function dayGrainBucket(ms: number): string {
+  const day = bucketDay(hourBucket(ms), ROLLUP_TIME_ZONE);
+  return hourBucket(localDayStartMs(day, ROLLUP_TIME_ZONE) + 12 * HOUR_MS);
+}
+
+const bucketFor = (dimension: VisitDimension, ms: number): string =>
+  HOUR_GRAIN_VISIT_DIMENSIONS.includes(dimension) ? hourBucket(ms) : dayGrainBucket(ms);
+
+export interface VisitAssembler {
+  /** A page request reported by the web app. */
+  hit(record: HitRecord): void;
+  /** A public API request the server answered itself. */
+  api(call: ApiCall): void;
+  /** Events the in-page script posted. */
+  script(ip: string, ua: string, events: readonly ScriptEvent[]): void;
+  /** Close visits that have been idle too long. */
+  sweep(): void;
+  /** Close every open visit (shutdown, day change). */
+  flush(): void;
+  readonly openCount: number;
+}
+
+export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssembler {
+  const now = options.now ?? Date.now;
+  const open = new Map<string, OpenVisit>();
+  const countedVisitors = new Set<string>();
+  let salt = randomBytes(32);
+  let saltDay = bucketDay(hourBucket(now()), ROLLUP_TIME_ZONE);
+
+  const keyOf = (ip: string, ua: string): string => createHmac("sha256", salt).update(ip).update("\n").update(ua).digest("base64");
+
+  const close = (key: string, visit: OpenVisit): void => {
+    open.delete(key);
+    const botReasons = [...visit.reasons].filter((r) => !(visit.interacted && SOFT_REASONS.has(r)));
+    const verdict = classifyVisit({
+      ...(visit.declared ? { declared: visit.declared } : {}),
+      ...(visit.verified !== undefined ? { verified: visit.verified } : {}),
+      botReasons,
+      navHeaders: visit.navHeaders,
+      scriptRan: visit.scriptRan,
+      interacted: visit.interacted,
+    });
+    const human = isHumanClass(verdict.class);
+    const hits: HourlyHit[] = [];
+    const requests = Math.min(visit.requests, MAX_REQUEST_COUNTERS);
+
+    // A browser that was never served a page (a dead link, nothing else) made
+    // requests but no visit.
+    if (visit.pageCount === 0 && (human || verdict.class === "unknown")) {
+      for (let i = 0; i < requests; i++) hits.push({ bucket: hourBucket(visit.first), dimension: "req", key: "no_page" });
+      if (hits.length) options.record(hits);
+      return;
+    }
+
+    const counters = visitCounters({
+      verdict,
+      pages: visit.pages,
+      pageCount: visit.pageCount,
+      source: visit.source,
+      referrer: visit.referrer,
+      device: visit.agent?.device ?? "desktop",
+      browser: visit.agent?.browser ?? "Other",
+      os: visit.agent?.os ?? "Other",
+      goals: [...visit.goals],
+      durationMs: visit.last - visit.first,
+    });
+    for (const c of counters) hits.push({ bucket: bucketFor(c.dimension, visit.first), dimension: c.dimension, key: c.key });
+    for (let i = 0; i < requests; i++) hits.push({ bucket: hourBucket(visit.first), dimension: "req", key: verdict.class });
+    if (human && !countedVisitors.has(key)) {
+      countedVisitors.add(key);
+      hits.push({ bucket: dayGrainBucket(visit.first), dimension: "visitors", key: "all" });
+    }
+    options.record(hits);
+  };
+
+  const flush = (): void => {
+    for (const [key, visit] of [...open]) close(key, visit);
+  };
+
+  /** A new Berlin day gets a new salt, so no key outlives the day it was made on. */
+  const rotate = (): void => {
+    const day = bucketDay(hourBucket(now()), ROLLUP_TIME_ZONE);
+    if (day === saltDay) return;
+    flush();
+    countedVisitors.clear();
+    salt = randomBytes(32);
+    saltDay = day;
+  };
+
+  const live = (key: string): OpenVisit | undefined => {
+    const visit = open.get(key);
+    if (!visit) return undefined;
+    if (now() - visit.last > VISIT_IDLE_MS) {
+      close(key, visit);
+      return undefined;
+    }
+    return visit;
+  };
+
+  const start = (key: string): OpenVisit => {
+    if (open.size >= MAX_OPEN_VISITS) {
+      const oldest = open.entries().next().value;
+      if (oldest) close(oldest[0], oldest[1]);
+    }
+    const t = now();
+    const visit: OpenVisit = {
+      first: t,
+      last: t,
+      pages: [],
+      pageCount: 0,
+      requests: 0,
+      source: "direct",
+      referrer: "direct",
+      agent: null,
+      reasons: new Set(),
+      navHeaders: false,
+      scriptRan: false,
+      interacted: false,
+      goals: new Set(),
+      recentPages: [],
+    };
+    open.set(key, visit);
+    return visit;
+  };
+
+  return {
+    get openCount() {
+      return open.size;
+    },
+
+    hit(record) {
+      rotate();
+      const signal = signalOf(record, {
+        ...(options.ownHost ? { ownHost: options.ownHost } : {}),
+        expectCdn: options.expectCdn === true,
+      });
+      if (signal.kind === "ignored") return;
+
+      // An objection means no grouping at all. The request is still counted, as
+      // automation when it says or shows that it is, otherwise as one anonymous total.
+      if (record.objection) {
+        const key = signal.declared ? "auto" : signal.kind === "automated" ? "likely_auto" : "objection";
+        options.record([{ bucket: hourBucket(now()), dimension: "req", key }]);
+        return;
+      }
+
+      const key = keyOf(record.ip, record.ua);
+      const visit = live(key) ?? start(key);
+      const t = now();
+      visit.last = t;
+      visit.requests++;
+      for (const reason of signal.botReasons) visit.reasons.add(reason);
+      if (signal.declared && !visit.declared) {
+        visit.declared = signal.declared;
+        visit.verified = options.verify ? options.verify(record.ua, record.ip) : null;
+      }
+      if (signal.navHeaders) visit.navHeaders = true;
+      if (signal.kind !== "page") return;
+
+      if (visit.pageCount === 0) {
+        visit.referrer = referrerKeyOf(record.path, record.referrer, options.ownHost);
+        visit.source = sourceOf(visit.referrer);
+        visit.agent = parseUserAgent(record.ua);
+      }
+      visit.pageCount++;
+      if (visit.pages.length < MAX_VISIT_PAGES) visit.pages.push(pathKey(pathOf(record.path)));
+      visit.recentPages = visit.recentPages.filter((at) => t - at < RATE_WINDOW_MS);
+      visit.recentPages.push(t);
+      if (visit.recentPages.length > RATE_MAX_PAGES) visit.reasons.add(HEADER_RULE.rate);
+    },
+
+    api(call) {
+      rotate();
+      // Never opens a visit: the site's own server also calls the API, and a page
+      // the web app did not report has nothing to attach to.
+      const visit = live(keyOf(call.ip, call.ua));
+      if (!visit) return;
+      visit.last = now();
+      const path = pathOf(call.path);
+      if (call.method === "GET" && FUNCTIONAL_API.test(path)) visit.scriptRan = true;
+      if (call.method === "POST" && call.status >= 200 && call.status < 300) {
+        const goal = GOAL_ROUTES.find((r) => r.path.test(path))?.goal;
+        if (goal) visit.goals.add(goal);
+      }
+    },
+
+    script(ip, ua, events) {
+      rotate();
+      const visit = live(keyOf(ip, ua));
+      if (!visit) return;
+      visit.last = now();
+      visit.scriptRan = true;
+      for (const e of events) {
+        if (e.dimension === "visit") visit.interacted = true;
+        else if (e.dimension === "automation") visit.reasons.add(HEADER_RULE.webdriver);
+        else if (e.dimension === "click" && OUTBOUND_CLICKS.has(e.key)) visit.goals.add("outbound");
+      }
+    },
+
+    sweep() {
+      rotate();
+      const t = now();
+      for (const [key, visit] of [...open]) if (t - visit.last > VISIT_IDLE_MS) close(key, visit);
+    },
+
+    flush,
+  };
+}
