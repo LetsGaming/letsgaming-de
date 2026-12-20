@@ -355,3 +355,15 @@ test("0021 migrates up, down and up again against the real migrations", () => {
     "the backfill runs again from the surviving daily rows",
   );
 });
+
+test("hasDimension sees hourly rows and day rollups", () => {
+  const store = openStore(":memory:");
+  assert.equal(store.analytics.hasDimension("path"), false);
+  store.analytics.recordHourly([{ bucket: "2026-10-27T09", dimension: "path", key: "/" }]);
+  assert.equal(store.analytics.hasDimension("path"), true);
+  assert.equal(store.analytics.hasDimension("v_class"), false);
+  store.analytics.materialize("day", "2026-10-27");
+  store.analytics.clearHourly("0000", "9999");
+  assert.equal(store.analytics.hasDimension("path"), true, "the day rollup still holds it");
+  store.close();
+});

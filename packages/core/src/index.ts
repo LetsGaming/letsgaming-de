@@ -15,6 +15,7 @@ export * from "./engagement.js";
 export * from "./visit-model.js";
 export * from "./visits.js";
 export * from "./analytics-report.js";
+export * from "./insights.js";
 export * from "./analytics-pairs.js";
 export * from "./chart.js";
 export * from "./traffic-source.js";
