@@ -5,6 +5,7 @@ import {
   EVIDENCE_REASON,
   classifyVisit,
   emptySummary,
+  hasObjection,
   engagedShare,
   humanVisits,
   pagesPerVisit,
@@ -126,6 +127,16 @@ test("visit figures come from the class counters; unknown is in neither side", (
   assert.equal(engagedShare(s), 0.25);
   assert.equal(s.visitors, 7);
   assert.equal(pagesPerVisit(emptySummary()), null);
+});
+
+test("an objection is DNT, GPC or the opt-out cookie, and nothing else", () => {
+  const h = (headers: Record<string, string>) => (name: string) => headers[name];
+  assert.equal(hasObjection(h({ dnt: "1" })), true);
+  assert.equal(hasObjection(h({ "sec-gpc": "1" })), true);
+  assert.equal(hasObjection(h({ cookie: "theme=dark; lg_optout=1" })), true);
+  assert.equal(hasObjection(h({ cookie: "lg_optout=0; x_lg_optout=1" })), false);
+  assert.equal(hasObjection(h({ dnt: "0" })), false);
+  assert.equal(hasObjection(h({})), false);
 });
 
 test("every dimension that describes a person is day grain", () => {

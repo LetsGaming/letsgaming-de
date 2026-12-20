@@ -23,12 +23,35 @@ import { registerModuleRoutes } from "./routes/module.js";
 import { registerReactionRoutes } from "./routes/reactions.js";
 import { registerReadRoutes } from "./routes/read.js";
 import { registerTrackRoutes } from "./routes/track.js";
+import { registerHitRoutes } from "./routes/hit.js";
+import { createVisitAssembler, type VisitAssembler } from "./analytics/visits.js";
+import { hostnameOf } from "./analytics/normalize.js";
+
+/** How often idle visits are closed and written as counters. */
+const VISIT_SWEEP_MS = 60_000;
+
+/** Public API routes whose requests say something about a visit. */
+const VISIT_API = /^\/api\/(?!cms\b|pulse\b)/;
+
+function ownHostOf(env: ServerEnv): string | undefined {
+  if (env.analyticsOwnHost) return env.analyticsOwnHost;
+  try {
+    return hostnameOf(new URL(env.webOrigin.split(",")[0]!.trim()).host);
+  } catch {
+    return undefined;
+  }
+}
 
 /** Build the Fastify app with all routes registered. Pure: no listening. */
 export async function buildApp(
   store: Store,
   env: ServerEnv,
-  deps: { runner?: SyncRunner; logStream?: { write(line: string): void } } = {},
+  deps: {
+    runner?: SyncRunner;
+    logStream?: { write(line: string): void };
+    visits?: VisitAssembler;
+    verifyCrawler?: (ua: string, ip: string) => boolean | null;
+  } = {},
 ): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
@@ -93,9 +116,37 @@ export async function buildApp(
     credentials: !allowAll,
   });
 
+  const ownHost = ownHostOf(env);
+  const visits =
+    deps.visits ??
+    createVisitAssembler({
+      record: (hits) => store.analytics.recordHourly(hits),
+      ...(ownHost ? { ownHost } : {}),
+      expectCdn: env.analyticsExpectCdn,
+      ...(deps.verifyCrawler ? { verify: deps.verifyCrawler } : {}),
+    });
+  const sweep = setInterval(() => visits.sweep(), VISIT_SWEEP_MS);
+  sweep.unref();
+  // Open visits exist only in memory, so shutdown is the last chance to count them.
+  app.addHook("onClose", async () => {
+    clearInterval(sweep);
+    visits.flush();
+  });
+  app.addHook("onResponse", async (req, reply) => {
+    if (!VISIT_API.test(req.url)) return;
+    visits.api({
+      ip: req.ip,
+      ua: req.headers["user-agent"] ?? "",
+      method: req.method,
+      path: req.url,
+      status: reply.statusCode,
+    });
+  });
+
   registerHealthRoutes(app, store);
   registerReadRoutes(app, store, env);
-  registerTrackRoutes(app, store);
+  registerTrackRoutes(app, store, env, visits);
+  registerHitRoutes(app, env, visits);
   registerContactRoutes(app, env);
   registerGuestbookRoutes(app, store);
   registerReactionRoutes(app, store);
