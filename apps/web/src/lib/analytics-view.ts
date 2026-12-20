@@ -473,6 +473,7 @@ export const REQUEST_CLASS_LABELS: Record<string, string> = {
   auto: "Automated",
   objection: "Visitors who asked not to be measured",
   no_page: "No page served (dead links, stray files)",
+  visitor_cap: "Visits whose visitor was not counted (daily limit reached)",
 };
 
 export const FAMILY_STATUS_LABELS: Record<ReportAutomatedFamily["status"], string> = {

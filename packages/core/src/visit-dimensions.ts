@@ -28,7 +28,7 @@ export const VISIT_DIMENSIONS = [
   "v_goal", // an outcome happened      → key: <Goal>
   "v_x", // pairs for drill-down        → key: es|<entry>|<source>, gs|<goal>|<source>, ge|<goal>|<entry>
   "visitors", // distinct visit keys/day → key: all
-  "req", // every request               → key: <VisitClass>|objection
+  "req", // every request               → key: <VisitClass>|objection|no_page|visitor_cap
 ] as const;
 export type VisitDimension = (typeof VISIT_DIMENSIONS)[number];
 

@@ -101,12 +101,14 @@ in `packages/core/src/visit-dimensions.ts` and `engagement.ts`.
 | `v_goal` | `contact`, `guestbook`, `wave`, `outbound` | human visits with that outcome | day |
 | `v_x` | pairs for drill-down: `es\|<entry>\|<source>`, `gs\|<goal>\|<source>`, `ge\|<goal>\|<entry>` | human visits | day |
 | `visitors` | `all` | first human visit of a visit key that day | day |
-| `req` | the class of the visit, or `objection`, or `no_page` | every request | hour |
+| `req` | the class of the visit, or `objection`, `no_page`, or `visitor_cap` | every request | hour |
 
 A path longer than 120 characters, or one that holds whitespace, `|` or `>`, is
 stored as `(other)`. A visit keeps at most 50 pages for flows, and later pages still count
 in `v_pages`. `no_page` counts requests from a client that was never served a
-page (a dead link, a stray file).
+page (a dead link, a stray file). `visitor_cap` counts visits whose visitor was
+not added to the daily visitor estimate, because that day's set of visitors had
+reached its size limit.
 
 The script still writes these dimensions, at hour grain: `tab` (an area became
 active), `dwell` (`<area>|<dwell bucket>`), `scroll` (`<area>|<25, 50, 75 or 100>`),

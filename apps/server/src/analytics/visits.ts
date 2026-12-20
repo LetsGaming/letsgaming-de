@@ -184,9 +184,14 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
     });
     for (const c of counters) hits.push({ bucket: bucketFor(c.dimension, visit.first), dimension: c.dimension, key: c.key });
     for (let i = 0; i < requests; i++) hits.push({ bucket: hourBucket(visit.first), dimension: "req", key: verdict.class });
-    if (human && !countedVisitors.has(key) && countedVisitors.size < (options.maxCountedVisitors ?? MAX_COUNTED_VISITORS)) {
-      countedVisitors.add(key);
-      hits.push({ bucket: dayGrainBucket(visit.first), dimension: "visitors", key: "all" });
+    if (human && !countedVisitors.has(key)) {
+      if (countedVisitors.size < (options.maxCountedVisitors ?? MAX_COUNTED_VISITORS)) {
+        countedVisitors.add(key);
+        hits.push({ bucket: dayGrainBucket(visit.first), dimension: "visitors", key: "all" });
+      } else {
+        // Not counted, and said so: the dashboard lists this next to the requests.
+        hits.push({ bucket: hourBucket(visit.first), dimension: "req", key: "visitor_cap" });
+      }
     }
     options.record(hits);
   };
