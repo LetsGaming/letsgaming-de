@@ -2,6 +2,7 @@ import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import { AREA } from "@lg/core";
 import type { Store } from "@lg/db";
 import type { ServerEnv } from "./env.js";
 import { registerErrorHandler } from "./errors.js";
@@ -129,6 +130,7 @@ export async function buildApp(
       record: (hits) => store.analytics.recordHourly(hits),
       ...(ownHost ? { ownHost } : {}),
       expectCdn: env.analyticsExpectCdn,
+      homeArea: () => store.ia.getNav()[0]?.id ?? AREA.home,
       ...(deps.verifyCrawler ? { verify: deps.verifyCrawler } : {}),
     });
   const resolveClient = createClientResolver({ trustProxy: env.trustProxy });

@@ -240,6 +240,24 @@ export const ENGAGEMENT_DIMENSIONS = [
 export type EngagementDimension = (typeof ENGAGEMENT_DIMENSIONS)[number];
 
 /**
+ * Script dimensions that are no longer accepted. The server measures visit totals,
+ * exits and page-to-page moves itself now, so the page stopped sending them. They
+ * stay in ENGAGEMENT_DIMENSIONS because stored history still carries them.
+ */
+export const RETIRED_ENGAGEMENT_DIMENSIONS: readonly EngagementDimension[] = [
+  "exit",
+  "transition",
+  "session_tabs",
+  "session_dwell",
+  "theme",
+  "module_entry",
+  "module_dwell",
+  "module_flow",
+  "module_exit",
+  "session_modules",
+];
+
+/**
  * The dimensions derived from the access log, by the server, after the fact.
  *
  * Separate from the engagement list because they answer different questions and
@@ -342,6 +360,7 @@ export function validateTrackEvent(
 ): { dimension: EngagementDimension; key: string } | null {
   const { d, k } = event;
   if (typeof k !== "string" || k.length === 0 || k.length > 64) return null;
+  if (RETIRED_ENGAGEMENT_DIMENSIONS.includes(d)) return null;
 
   const ok = (cond: boolean) => (cond ? { dimension: d, key: k } : null);
   const dwellOk = (b: string) => (DWELL_BUCKETS as readonly string[]).includes(b);

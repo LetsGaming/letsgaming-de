@@ -209,6 +209,24 @@ test("29 minutes idle continues the visit, 31 starts a new one", () => {
   assert.equal(count("visitors"), 1, "the same client on the same day is one visitor");
 });
 
+test("moves inside an open page extend the visit, once each, and never start one", () => {
+  const { assembler, keys, count, advance } = setup();
+  assembler.hit(browser({ path: "/code", soft: true }));
+  assert.equal(assembler.openCount, 0, "a move without a page load opens nothing");
+  assembler.hit(browser());
+  assembler.script("198.51.100.7", CHROME, [{ dimension: "tab", key: "home" }]);
+  advance(MINUTE);
+  assembler.hit(browser({ path: "/code", soft: true }));
+  assembler.script("198.51.100.7", CHROME, [{ dimension: "tab", key: "code" }]);
+  advance(MINUTE);
+  assembler.script("198.51.100.7", CHROME, [{ dimension: "tab", key: "life" }]);
+  assembler.flush();
+  assert.deepEqual(keys("v_page"), ["/", "/code", "/life"]);
+  assert.deepEqual(keys("v_flow"), ["/>/code", "/code>/life"]);
+  assert.deepEqual(keys("v_pages"), ["3"]);
+  assert.equal(count("v_class"), 1);
+});
+
 test("sweep closes only idle visits", () => {
   const { assembler, count, advance } = setup();
   assembler.hit(browser());
