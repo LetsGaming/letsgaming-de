@@ -368,6 +368,7 @@ export function buildReport(store: Store, params: ReportParams): AnalyticsReport
 
     sources: sourcesOf(people.top("v_source", ppl, MAX_LIST)),
     referrers: referrers.slice(0, MAX_REFERRERS),
+    referrerRules,
 
     pages,
     flows: flows.slice(0, MAX_FLOWS),

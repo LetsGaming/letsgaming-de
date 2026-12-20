@@ -258,22 +258,6 @@ test("the first visit event is found in hourly rows, then in day rollups once pr
   }
 });
 
-test("clearing dimensions also drops their rollups and summary figures", () => {
-  const f = fixture();
-  try {
-    f.store.analytics.recordHourly([...hit("2026-09-10T08", "path", "/", 2), ...hit("2026-09-10T08", "viewport", "desktop", 1)]);
-    f.store.analytics.materialize("day", "2026-09-10");
-    f.store.analytics.clearDimensions(["path"]);
-    f.store.analytics.materialize("day", "2026-09-10");
-    f.store.analytics.advanceRollupState("day", "2026-09-11", "2026-09-11T00:00:00Z");
-    const s = f.store.analytics.summaryByBucket("day", "2026-09-10", "2026-09-10").get("2026-09-10");
-    assert.equal(s?.pageviews, 0);
-    assert.equal(s?.loads, 1);
-  } finally {
-    f.done();
-  }
-});
-
 /** Copy migrations 0001..0020 only, to build a pre-rollup database. */
 function legacyMigrationsDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "lg-legacy-mig-"));

@@ -43,8 +43,6 @@ export interface ServerEnv {
   smtp?: { host: string; port: number; user?: string; pass?: string; from: string; to: string };
   /** Discord user id for the Lanyard presence widget (public, not a secret). */
   discordUserId?: string;
-  /** Reverse-proxy access log to ingest for traffic analytics (path/referrer/UA). */
-  accessLog?: string;
   /** Own host, so self-referrals are excluded from the referrer list. */
   analyticsOwnHost?: string;
   /** Shared key the web app presents when it reports page requests. Unset turns visit measurement off. */
@@ -119,7 +117,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
     mediaDir: source.MEDIA_DIR ?? "./data/media",
     retainHourlyDays: num(source.RETAIN_HOURLY_DAYS, 90),
     ...(str(source.DISCORD_USER_ID) ? { discordUserId: str(source.DISCORD_USER_ID)! } : {}),
-    ...(str(source.ACCESS_LOG) ? { accessLog: str(source.ACCESS_LOG)! } : {}),
     ...(str(source.PREVIEW_SECRET) ? { previewSecret: str(source.PREVIEW_SECRET)! } : {}),
     ...(str(source.ANALYTICS_OWN_HOST) ? { analyticsOwnHost: str(source.ANALYTICS_OWN_HOST)! } : {}),
     ...(str(source.ANALYTICS_INGEST_KEY) ? { analyticsIngestKey: str(source.ANALYTICS_INGEST_KEY)! } : {}),
@@ -161,7 +158,7 @@ export function assertSecureConfig(env: ServerEnv): void {
     throw new Error(
       "SESSION_SECRET must be set to a long, random value when the CMS is enabled " +
         "(a bearer token or GitHub OAuth is configured). Refusing to start with an " +
-        "empty or default cookie-signing secret — it would let anyone forge a CMS session.",
+        "empty or default cookie-signing secret: it would let anyone forge a CMS session.",
     );
   }
 }
