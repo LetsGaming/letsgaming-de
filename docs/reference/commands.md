@@ -16,11 +16,8 @@ pinned in `package.json` under `packageManager`). Run these from the repo root.
 | `pnpm --filter web gen:og` | Regenerate the social preview card. See [`og-image.md`](./og-image.md). |
 | `pnpm sync` | Run every source once (fetch, normalize, persist) and exit. Uses the mock GitHub source without a token. |
 | `pnpm --filter @lg/server sync:game-images [--retry-misses]` | Look up Discord images for games now instead of at the next 5-minute sweep, and print what each game has (pending, found, or no image). `--retry-misses` first forgets recorded "no image" answers. In Docker: `docker compose exec server node dist/sync/game-images-cli.js`. |
-| `pnpm analytics:rebuild [log]` | Delete every log-derived dimension and re-derive from the access log. Deletes first, so check what your rotation keeps. In Docker: `docker compose run --rm server node dist/analytics/rebuild-cli.js` with the server stopped. |
 | `pnpm db:migrate:down --to <version> [--db <path>]` | Revert applied migrations newer than `<version>` using their `.down.sql` files. Aborts untouched if one has no down file. Stop the server and copy the database first. See `packages/db/src/migrations/README.md`. |
-| `pnpm analytics:rollup [--from YYYY-MM-DD --to YYYY-MM-DD]` | Rebuild the materialized analytics rollups from the hourly counters. No range: catch both grains up. With a range (both flags): recompute those Europe/Berlin days. Idempotent; `analytics:rebuild` and `analytics:reclassify` already end with it. In Docker: `docker compose run --rm server node dist/analytics/rollup-cli.js`. |
-| `pnpm analytics:reclassify` | Re-file stored rows through the current classifiers (e.g. scanner requests still counted as page views). Safe to repeat. |
-| `pnpm analytics <access.log> [host]` | Ingest new lines from an access log into the anonymous aggregates. Optional `host` keeps your own domain out of the referrer list. |
+| `pnpm analytics:rollup [--from YYYY-MM-DD --to YYYY-MM-DD]` | Rebuild the materialized analytics rollups from the hourly counters. No range: catch both grains up. With a range (both flags): recompute those Europe/Berlin days. Idempotent. In Docker: `docker compose run --rm server node dist/analytics/rollup-cli.js`. |
 | `pnpm lint:nav` | Fail if the nav breaks an information-architecture gate. |
 | `pnpm lint:tokens` | Fail if a `var(--x)` resolves to nothing, or a raw value duplicates a spacing or type token. |
 | `pnpm lint:design` | Fail on the design rules a grep can decide (no middle dots, arrows on links, uppercase labels; mono and accent held to per-file allowances; no new em or en dashes in comments). See `apps/web/DESIGN.md`, "Enforcement". |
@@ -34,7 +31,7 @@ For a fresh clone, build core once before typechecking or testing the rest:
 
 ## The CLIs
 
-`pnpm sync` and `pnpm analytics` wrap these. In a production Docker image the
+`pnpm sync` wraps this. In a production Docker image the
 dev dependencies are pruned, so `pnpm` isn't available and you invoke the built
 CLIs directly:
 
@@ -42,11 +39,8 @@ CLIs directly:
 # Run one sync inside the running server container
 docker compose exec server node dist/sync/cli.js
 
-# Ingest an access log (host optional, to drop self-referrals)
-docker compose exec server node dist/analytics/cli.js /logs/access.log letsgaming.de
+# Recompute the analytics rollups
+docker compose exec server node dist/analytics/rollup-cli.js
 ```
 
-In normal operation you don't need the analytics CLI: the server ingests a
-configured `ACCESS_LOG` in-process every 5 minutes. The CLI is there for a
-host-side cron if you'd rather run it that way. See
-[operations/analytics-ingestion](../operations/analytics-ingestion.md).
+See [operations/analytics](../operations/analytics.md).

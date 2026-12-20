@@ -19,7 +19,7 @@ absent so the defaults and fallbacks still apply.
 | `DB_PATH` | `./data/letsgaming.sqlite` | SQLite file. This is the archive; back it up. |
 | `MEDIA_DIR` | `./data/media` | Uploaded assets and cached variants. Back it up. |
 | `WEB_ORIGIN` | `http://localhost:4321` | Allowed CORS origin(s), comma-separated. `*` means public read-only and disables credentialed CORS, so the CMS cookie won't be sent. |
-| `TRUST_PROXY` | `false` | Trust `X-Forwarded-*` so `req.ip` is the real client. Set `true` only behind a trusted reverse proxy. |
+| `TRUST_PROXY` | `false` | Trust `X-Forwarded-*` so `req.ip` is the real client. Set `true` only behind a trusted reverse proxy. Visit measurement also reads forwarding headers only when this is on. Compose sets it to `true`. |
 | `RETAIN_HOURLY_DAYS` | `90` | Days of hourly analytics kept before rollup into daily rows. |
 | `GITHUB_USERNAME` | `LetsGaming` | The account the GitHub source reads. |
 | `GITHUB_TOKEN` | unset | Classic PAT with `read:user`. Absent means the GitHub mock source is used. |
@@ -33,8 +33,10 @@ absent so the defaults and fallbacks still apply.
 | `CONTACT_FROM` | `SMTP_USER`, else `no-reply@letsgaming.de` | Envelope From. |
 | `CONTACT_TO` | unset | Where messages are relayed. Required to enable contact. |
 | `DISCORD_USER_ID` | unset | Discord user id for the Lanyard presence widget. Public, not a secret. Absent means presence is offline. |
-| `ACCESS_LOG` | unset | Path (inside the container) to a reverse-proxy access log to ingest for traffic analytics, under `/logs`. Absent means no ingest. See below. |
-| `ACCESS_LOG_DIR` | unset | The host directory that holds the access log. Compose mounts it read-only at `/logs`. Set alongside `ACCESS_LOG`. |
+| `ANALYTICS_INGEST_KEY` | unset | Shared key the web app presents when it reports page requests to `POST /internal/hit`. Unset turns visit measurement off. Set the same value for the web service. |
+| `ANALYTICS_EXPECT_CDN` | `false` | `true` marks a page request that did not come through Cloudflare as automation. Keep it off when the reverse proxy replaces its peer address with the CDN's client header (for example nginx `real_ip`). |
+| `ANALYTICS_SCRIPT` | `on` | `off` stops recording the in-page engagement script. The web service gets it as `NUXT_PUBLIC_ANALYTICS_SCRIPT`. |
+| `ANALYTICS_VISIT_IDLE_MS` | 30 minutes | Idle time that ends a visit, in ms (1000 or more). For development sessions. |
 | `ANALYTICS_OWN_HOST` | derived from `WEB_ORIGIN` | Your own host, so self-referrals are dropped from the referrer list. |
 | `WAKAPI_URL` / `WAKAPI_KEY` | unset | Self-hosted Wakapi (coding time). Both required to activate. |
 | `RAWG_API_KEY` | unset | RAWG game database: resolves game names to cover art + genre for the playtime module. Optional. |
@@ -52,6 +54,8 @@ long random value in production (`openssl rand -hex 32`). See
 | `PUBLIC_API_URL` | build-time, client | Where the browser reaches the API; baked into the CMS and client bundle. |
 | `PUBLIC_SITE_URL` | build-time, both | The site's canonical origin (default `https://letsgaming.de`). |
 | `HOST` / `PORT` | runtime | Bind for the SSR Node server (`0.0.0.0` and `4321` in the image). |
+| `ANALYTICS_INGEST_KEY` | runtime, server-side | The shared key the SSR process presents when it reports each page request to the API. Without it and `API_URL`, nothing is reported. |
+| `NUXT_PUBLIC_ANALYTICS_SCRIPT` | runtime, client | `off` stops the in-page engagement script. Compose passes `ANALYTICS_SCRIPT` here. |
 
 There are two API URLs because the SSR process and the browser reach the API by
 different routes. In Docker: `API_URL=http://server:8787` (internal),
@@ -80,24 +84,7 @@ lives somewhere else. Change it in one place; nothing else hardcodes the domain.
 - Contact: enabled when `SMTP_HOST` and `CONTACT_TO` are both set.
 - Presence: enabled when `DISCORD_USER_ID` is set and at least one presence
   category is turned on in the CMS.
-- Traffic analytics: enabled when `ACCESS_LOG` (the in-container path) and
-  `ACCESS_LOG_DIR` (the host directory mounted at `/logs`) are both set.
-
-## ACCESS_LOG and ACCESS_LOG_DIR
-
-The server reads the log at `ACCESS_LOG`, a path inside the container. In Docker
-you set two variables in `.env`:
-
-- `ACCESS_LOG_DIR` is the host directory that holds the log. Compose mounts it
-  read-only at `/logs`.
-- `ACCESS_LOG` is the log's path inside the container, so `/logs/<your-log-name>`
-  (usually `/logs/access.log`).
-
-Compose mounts the directory, not the file, so a log that gets rotated or
-replaced (for example a script that swaps the file with `mv`) is picked up
-without restarting the container. Leaving both unset mounts an empty volume and
-ingests nothing. The full setup, including pulling the log from another host, is
-in [operations/analytics-ingestion](../operations/analytics-ingestion.md).
+- Visit analytics: enabled when `ANALYTICS_INGEST_KEY` is set (for both the server and the web app). See [operations/analytics](../operations/analytics.md).
 
 ## Where values come from
 

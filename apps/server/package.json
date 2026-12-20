@@ -16,10 +16,7 @@
     "sync:game-images": "tsx src/sync/game-images-cli.ts",
     "seed:mock": "tsx scripts/seed-mock-data.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "analytics": "tsx src/analytics/cli.ts",
     "test": "node --test --import tsx \"tests/**/*.test.ts\"",
-    "analytics:reclassify": "tsx src/analytics/reclassify-cli.ts",
-    "analytics:rebuild": "tsx src/analytics/rebuild-cli.ts",
     "analytics:rollup": "tsx src/analytics/rollup-cli.ts"
   },
   "dependencies": {

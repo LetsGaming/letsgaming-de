@@ -9,4 +9,4 @@ stale.
 - [configuration](./configuration.md) is every environment variable, its
   default, and what turns each optional feature on.
 - [commands](./commands.md) is the pnpm scripts and the two CLIs (sync and
-  analytics ingest).
+  the analytics rollups).

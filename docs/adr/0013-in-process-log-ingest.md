@@ -1,6 +1,6 @@
 # 0013: In-process access-log ingest
 
-**Status:** Accepted · 2026 · supersedes the manual-cron approach
+**Status:** Superseded by [0019](./0019-visits-in-memory.md) · 2026 · superseded the manual-cron approach
 
 ## Context
 

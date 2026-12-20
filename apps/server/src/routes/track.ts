@@ -1,24 +1,28 @@
 /**
- * Engagement tracking relay (PROJECT.md §9, privacy addendum).
+ * Events from the in-page script.
  *
- * The public site sends small, cookieless (endpoint deliberately named neutrally so tracker-blockers do not match it) `navigator.sendBeacon` payloads
- * describing *anonymous, already-bucketed* engagement: which section was
- * viewed, for how long (bucketed), where the visitor moved to/from, how far
- * they scrolled, and named clicks. This endpoint validates every event against
- * the shared vocabulary and the live nav, then increments aggregate counters.
+ * The public site posts small, already-bucketed events with `navigator.sendBeacon`:
+ * which area and section came into view, visible time (bucketed), scroll depth,
+ * named clicks, and one signal that someone is there. This endpoint validates
+ * every event against the shared vocabulary and the live nav, increments
+ * counters, and hands the events to the visit assembler as evidence for the open
+ * visit of the same client. The path is named neutrally so content blockers that
+ * match on names leave it alone.
  *
- * Privacy properties, by construction:
- *   - no cookie is read or set; no session id; no identifier of any kind.
- *   - the client IP is used only for a transient in-memory rate limit and is
- *     never stored (same posture as the contact relay).
- *   - only counters are written (day, dimension, key): never raw event rows,
- *     so a single visit can't be reconstructed.
- *   - the day is assigned by the server; the client sends no timestamps.
+ * By construction:
+ *   - no cookie is set and the payload carries no identifier. The opt-out cookie
+ *     and the DNT and GPC headers are read, and any of them drops the request.
+ *   - the client address is used in memory for the rate limit and to find the
+ *     open visit, and is never stored.
+ *   - only counters are written, never event rows.
+ *   - the time bucket is assigned by the server; the client sends no timestamps.
  */
 
-import { type EngagementDimension, type NavNode, validateTrackEvent } from "@lg/core";
+import { type EngagementDimension, type NavNode, hasObjection, validateTrackEvent } from "@lg/core";
 import type { HourlyHit, Store } from "@lg/db";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { ScriptEvent, VisitAssembler } from "../analytics/visits.js";
+import type { ServerEnv } from "../env.js";
 import { badRequest, tooManyRequests } from "../errors.js";
 
 const MAX_EVENTS = 80; // a whole visit fits comfortably; caps abuse
@@ -37,7 +41,7 @@ function collectNavIds(nodes: NavNode[], into: Set<string> = new Set()): Set<str
   return into;
 }
 
-/** Tiny in-memory limiter (no IP stored): cap beacons per client per window. */
+/** Tiny in-memory limiter (no IP stored): cap posts per client per window. */
 class Limiter {
   private hits = new Map<string, number[]>();
   private lastSweep = 0;
@@ -62,11 +66,23 @@ class Limiter {
   }
 }
 
-export function registerTrackRoutes(app: FastifyInstance, store: Store): void {
+export function registerTrackRoutes(
+  app: FastifyInstance,
+  store: Store,
+  env: ServerEnv,
+  visits: VisitAssembler,
+  clientAddress: (req: FastifyRequest) => string,
+): void {
   const limiter = new Limiter();
 
   app.post("/api/pulse", async (req, reply) => {
     if (!limiter.allow(req.ip)) throw tooManyRequests("Too many events.");
+    // Switched off, or the visitor objects: answer as always, record nothing.
+    const header = (name: string): string | undefined => {
+      const v = req.headers[name];
+      return Array.isArray(v) ? v[0] : v;
+    };
+    if (!env.analyticsScript || hasObjection(header)) return reply.code(204).send();
 
     // Body arrives as text/plain (sendBeacon, to avoid a CORS preflight) or JSON.
     let parsed: unknown = req.body;
@@ -84,16 +100,27 @@ export function registerTrackRoutes(app: FastifyInstance, store: Store): void {
     const moduleIds = new Set(store.ia.getModules().map((m) => m.id));
     const bucket = isoHour(new Date());
     const hits: HourlyHit[] = [];
+    const evidence: ScriptEvent[] = [];
     for (const e of events.slice(0, MAX_EVENTS)) {
       if (!e || typeof e !== "object") continue;
+      // An automated browser reports itself: evidence for the visit, never a counter.
+      const raw = e as { d?: unknown; k?: unknown };
+      if (raw.d === "automation" && raw.k === "webdriver") {
+        evidence.push({ dimension: "automation", key: "webdriver" });
+        continue;
+      }
       const valid = validateTrackEvent(
         e as { d: EngagementDimension; k: string },
         sectionIds,
         moduleIds,
       );
-      if (valid) hits.push({ bucket, dimension: valid.dimension, key: valid.key });
+      if (valid) {
+        hits.push({ bucket, dimension: valid.dimension, key: valid.key });
+        evidence.push({ dimension: valid.dimension, key: valid.key });
+      }
     }
     if (hits.length) store.analytics.recordHourly(hits);
+    if (evidence.length) visits.script(clientAddress(req), header("user-agent") ?? "", evidence);
 
     // Nothing to return; sendBeacon ignores the response.
     return reply.code(204).send();

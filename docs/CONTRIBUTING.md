@@ -72,8 +72,8 @@ design.
 - `@lg/core`: the nav lint rules, resolve, format, guestbook scoring, presence.
 - `@lg/db`: store round-trips, snapshot accumulation, resolve integration.
 - `@lg/sources`: source normalization.
-- `@lg/server`: route behaviour and access-log/UA parsing, including the
-  assertion that the IP never reaches parsed output.
+- `@lg/server`: route behaviour, request classification and visit grouping, including
+  the assertions that no address, user agent or visit key reaches the store.
 - `@lg/web`: the docs link-rewrite and sidebar helpers, site resolution.
 
 Prefer a focused test next to the code it covers (`*.test.ts`). The GitHub live
