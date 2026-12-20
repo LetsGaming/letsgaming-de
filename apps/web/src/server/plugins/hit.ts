@@ -40,6 +40,16 @@ export default defineNitroPlugin((nitro) => {
   if (!api || !key) return;
 
   const REPORTED = "lgHitReported";
+  const PEER = "lgHitPeer";
+
+  // The peer is read while the connection is certainly open. At that moment a
+  // socket without an address is a local pipe or unix socket (how the Nuxt dev
+  // server reaches this process), which only something on this machine can
+  // open. Later, a closed TCP socket has no address either, and that must not
+  // be mistaken for a local connection.
+  nitro.hooks.hook("request", (event) => {
+    event.context[PEER] = event.node.req.socket.remoteAddress ?? "127.0.0.1";
+  });
 
   const report = (event: H3Event, status: number): void => {
     if (event.context[REPORTED]) return;
@@ -56,10 +66,10 @@ export default defineNitroPlugin((nitro) => {
     } else if (NOT_A_PAGE.test(path.split("?")[0] ?? "/")) {
       return;
     }
-    // No address means a local pipe or unix socket (the Nuxt dev server reaches
-    // this process that way), which only something on this machine can open.
-    const peer = event.node.req.socket.remoteAddress ?? "127.0.0.1";
-    const forwardedFor = header("x-forwarded-for");
+    const peer = event.context[PEER];
+    if (typeof peer !== "string") return;
+    // Only the right end matters to the server, and only that end is trustworthy.
+    const forwardedFor = header("x-forwarded-for")?.split(",").slice(-2).join(",");
     const cfConnectingIp = header("cf-connecting-ip");
 
     const fetchMode = header("sec-fetch-mode");

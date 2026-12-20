@@ -246,6 +246,14 @@ test("moves inside an open page extend the visit, once each, and never start one
   assert.equal(count("v_class"), 1);
 });
 
+test("the per-day visitor set is bounded", () => {
+  const { assembler, count } = setup({ maxCountedVisitors: 2 });
+  for (const ip of ["198.51.100.1", "198.51.100.2", "198.51.100.3", "198.51.100.4"]) assembler.hit(browser({ ip }));
+  assembler.flush();
+  assert.equal(count("v_class", "likely"), 4, "every visit is still counted");
+  assert.equal(count("visitors"), 2);
+});
+
 test("sweep closes only idle visits", () => {
   const { assembler, count, advance } = setup();
   assembler.hit(browser());

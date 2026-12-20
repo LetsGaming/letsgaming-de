@@ -87,6 +87,15 @@ test("a forwarded address the visitor made up does not become the client", async
   assert.ok(store.analytics.topHourly("v_reason", "0000", "9999", 10).some((r) => r.key === "not-via-cdn"));
 });
 
+test("an over-long forwarded list keeps its trusted right end", async () => {
+  const { app, store } = await setup({ TRUST_PROXY: "true", ANALYTICS_EXPECT_CDN: "true" });
+  const padding = Array.from({ length: 80 }, () => "66.249.64.5").join(", ");
+  // The proxy appended a direct client last; the padding must not push it out.
+  await post(app, record({ peer: "10.0.0.2", forwardedFor: `${padding}, 203.0.113.50`, cfConnectingIp: "66.249.64.5" }));
+  await app.close();
+  assert.ok(store.analytics.topHourly("v_reason", "0000", "9999", 10).some((r) => r.key === "not-via-cdn"));
+});
+
 test("a caller without the key is refused, and a malformed record is rejected", async () => {
   const { app, classes } = await setup();
   assert.equal((await post(app, record(), null)).statusCode, 401);
