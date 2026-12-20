@@ -315,6 +315,14 @@ export function rollupRepo(db: DB) {
       return out;
     },
 
+    /** Whether any counter of `dimension` exists, in the hourly rows or the day rollups. */
+    hasDimension(dimension: string): boolean {
+      return (
+        db.prepare("SELECT 1 FROM analytics_hourly WHERE dimension = ? LIMIT 1").get(dimension) !== undefined ||
+        db.prepare("SELECT 1 FROM analytics_rollup WHERE grain = 'day' AND dimension = ? LIMIT 1").get(dimension) !== undefined
+      );
+    },
+
     /**
      * The first hour that recorded a `visit` event, as a UTC hour bucket. Looks in
      * the hourly rows and, once those are pruned, in the day rollups.

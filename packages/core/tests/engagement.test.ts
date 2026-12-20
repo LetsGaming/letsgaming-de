@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   CLEAR_RANGES,
+  RETIRED_ENGAGEMENT_DIMENSIONS,
   type TrackEvent,
   VISIT_DWELL_MS,
   VISIT_SCROLL_DEPTH,
@@ -12,7 +13,6 @@ import {
   scrollKey,
   secondPageFigure,
   sessionTabsBucket,
-  transitionKey,
   validateTrackEvent,
   visitTrigger,
 } from "../src/engagement.js";
@@ -53,25 +53,34 @@ const sections = new Set(["home", "work", "about"]);
 
 test("validateTrackEvent accepts well-formed events against known sections", () => {
   assert.ok(validateTrackEvent({ d: "tab", k: "work" }, sections));
-  assert.ok(validateTrackEvent({ d: "transition", k: "home>work" }, sections));
   assert.ok(validateTrackEvent({ d: "dwell", k: "work|30-60s" }, sections));
   assert.ok(validateTrackEvent({ d: "scroll", k: "about|75" }, sections));
-  assert.ok(validateTrackEvent({ d: "session_tabs", k: "3" }, sections));
   assert.ok(validateTrackEvent({ d: "click", k: "contact-cta" }, sections));
   assert.ok(validateTrackEvent({ d: "viewport", k: "mobile" }, sections));
   assert.ok(validateTrackEvent({ d: "project", k: "plantcare-tracker" }, sections));
-  assert.ok(validateTrackEvent({ d: "theme", k: "dark" }, sections));
+});
+
+test("validateTrackEvent rejects every retired dimension", () => {
+  const valid: Record<string, string> = {
+    exit: "work",
+    transition: "home>work",
+    session_tabs: "3",
+    session_dwell: "30-60s",
+    theme: "dark",
+  };
+  for (const d of RETIRED_ENGAGEMENT_DIMENSIONS) {
+    const k = valid[d] ?? "hero";
+    assert.equal(validateTrackEvent({ d, k }, sections, new Set(["hero"])), null, d);
+  }
 });
 
 test("validateTrackEvent rejects unknown sections, buckets, and free text", () => {
   assert.equal(validateTrackEvent({ d: "tab", k: "secret" }, sections), null);
-  assert.equal(validateTrackEvent({ d: "transition", k: "home>secret" }, sections), null);
   assert.equal(validateTrackEvent({ d: "dwell", k: "work|9999ms" }, sections), null);
   assert.equal(validateTrackEvent({ d: "scroll", k: "work|33" }, sections), null);
   assert.equal(validateTrackEvent({ d: "click", k: "buy-now" }, sections), null);
   assert.equal(validateTrackEvent({ d: "viewport", k: "watch" }, sections), null);
   assert.equal(validateTrackEvent({ d: "project", k: "bad name!" }, sections), null);
-  assert.equal(validateTrackEvent({ d: "theme", k: "neon" }, sections), null);
   assert.equal(
     validateTrackEvent({ d: "evil" as never, k: "x" }, sections),
     null,
@@ -89,18 +98,16 @@ test("validateTrackEvent rejects unknown sections, buckets, and free text", () =
  */
 test("every composite key the tracker builds passes validation", () => {
   const ids = new Set(["home", "code"]);
-  const passes = (d: "dwell" | "scroll" | "transition", k: string) =>
+  const passes = (d: "dwell" | "scroll", k: string) =>
     validateTrackEvent({ d, k }, ids) !== null;
 
   assert.ok(passes("dwell", dwellKey("home", dwellBucket(45_000))));
   assert.ok(passes("scroll", scrollKey("code", "75")));
-  assert.ok(passes("transition", transitionKey("home", "code")));
 });
 
 test("a composite key naming an unknown section is dropped", () => {
   const ids = new Set(["home"]);
   assert.equal(validateTrackEvent({ d: "dwell", k: dwellKey("ghost", "<5s") }, ids), null);
-  assert.equal(validateTrackEvent({ d: "transition", k: transitionKey("home", "ghost") }, ids), null);
   // A key with no separator at all must fail closed rather than throw.
   assert.equal(validateTrackEvent({ d: "dwell", k: "home" }, ids), null);
 });
@@ -149,29 +156,17 @@ const check = (d: string, k: string, modules?: ReadonlySet<string>) =>
 test("validateTrackEvent accepts the module and visit dimensions", () => {
   for (const trigger of VISIT_TRIGGERS) assert.ok(check("visit", trigger));
   assert.ok(check("module", "hero", MODULES));
-  assert.ok(check("module_entry", "now", MODULES));
-  assert.ok(check("module_exit", "now", MODULES));
-  assert.ok(check("module_dwell", "hero|5-15s", MODULES));
-  assert.ok(check("module_flow", "hero>now", MODULES));
-  assert.ok(check("session_modules", "4+"));
   assert.ok(check("tab", "code", MODULES));
 });
 
 test("validateTrackEvent rejects unknown modules and malformed module keys", () => {
   assert.equal(check("visit", "load"), null);
   assert.equal(check("module", "ghost", MODULES), null);
-  assert.equal(check("module_flow", "hero>ghost", MODULES), null);
-  assert.equal(check("module_flow", "hero", MODULES), null);
-  assert.equal(check("module_dwell", "hero|9h", MODULES), null);
-  assert.equal(check("module_dwell", "ghost|<5s", MODULES), null);
-  assert.equal(check("session_modules", "7", MODULES), null);
 });
 
 test("module dimensions are dropped without a module id set", () => {
   assert.equal(check("module", "hero"), null);
   assert.equal(check("module", "hero", new Set()), null);
-  assert.equal(check("module_entry", "hero"), null);
-  assert.equal(check("module_dwell", "hero|<5s"), null);
   assert.ok(check("tab", "home"));
 });
 
