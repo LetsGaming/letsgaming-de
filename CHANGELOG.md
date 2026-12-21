@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.0.0
 
 The public pages have a new look, built around one idea: the site is a channel that
 is on air. The violet theme stays. The CMS is unchanged.
