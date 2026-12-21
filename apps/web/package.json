@@ -1,6 +1,6 @@
 {
   "name": "@lg/web",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "private": true,
   "type": "module",
   "description": "Nuxt 3 SSR site. Renders the normalized SiteView from the local read-only store; Vue throughout.",

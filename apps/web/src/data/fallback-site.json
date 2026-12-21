@@ -173,6 +173,7 @@
         "data": {
           "heading": "Time played",
           "totalHours": 0,
+          "totalMinutes": 0,
           "recent": [],
           "gameCount": 0,
           "ledger": [],
@@ -189,6 +190,7 @@
         "data": {
           "heading": "Listening",
           "totalHours": 0,
+          "totalMinutes": 0,
           "trackCount": 0,
           "artistCount": 0,
           "topSongs": [],
@@ -498,6 +500,7 @@
         "data": {
           "heading": "Spielzeit",
           "totalHours": 0,
+          "totalMinutes": 0,
           "recent": [],
           "gameCount": 0,
           "ledger": [],
@@ -514,6 +517,7 @@
         "data": {
           "heading": "Gehört",
           "totalHours": 0,
+          "totalMinutes": 0,
           "trackCount": 0,
           "artistCount": 0,
           "topSongs": [],
@@ -594,7 +598,7 @@
             },
             {
               "id": "growing",
-              "key": "ziehe",
+              "key": "gieße",
               "value": "noch eine Monstera, angeblich die letzte"
             }
           ]

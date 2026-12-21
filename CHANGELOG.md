@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.1
+
+- **Wording.** The contact line on About, the guestbook invitation and the message for
+  an unreachable Discord are shorter and plainer, in English and German. The German
+  label of the plant entry under "Lately" is now "gieße".
+
 ## 4.0.0
 
 The public pages have a new look, built around one idea: the site is a channel that
@@ -23,7 +29,7 @@ is on air. The violet theme stays. The CMS is unchanged.
   own band.
 - **Forms** show their character limits and their own error messages in English and
   German, including the message for an unreachable server.
-- **The light theme is designed, not derived.** It has stronger surfaces and text, and
+- **The light theme has its own design.** It has stronger surfaces and text, and
   keeps the dark panel.
 - **Motion**: the first blocks of a page rise in once per load, links and tiles answer
   a hover, and the lit hour in the grid breathes. All of it is off under reduced

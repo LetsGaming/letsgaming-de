@@ -126,7 +126,7 @@ const NOW: NowItem[] = [
   },
   {
     id: "growing",
-    key: l("growing", "ziehe"),
+    key: l("growing", "gieße"),
     value: l("one more monstera, allegedly the last", "noch eine Monstera, angeblich die letzte"),
   },
 ];

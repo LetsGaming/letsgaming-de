@@ -214,7 +214,7 @@ const EN = {
   lifeCheckingLine: "Asking Discord.",
   lifeOfflineLine: "Not on Discord right now. What I played and listened to lately is below.",
   lifeOnlineIdleLine: "Online, nothing playing.",
-  lifeUnreachableLine: "I cannot see my status right now. The lists below do not depend on it.",
+  lifeUnreachableLine: "Discord is not answering right now. The lists below still work.",
   lifeNowBuilding: "building",
   lifeNowPlaying: "playing",
   lifeNowTinkering: "tinkering",
@@ -293,7 +293,7 @@ const EN = {
   guestbookSending: "Signing…",
   guestbookSent: "Thanks for signing. Your note appears here once I have approved it.",
   guestbookTooMany: "That's a few too many just now. Please try again a little later.",
-  guestbookInvite: "Leave a hello or a thought. I read every note before it goes up.",
+  guestbookInvite: "Say hi or leave a note. I read each one before it goes up.",
   // Shared form copy (contact and guestbook forms), About contact lead.
   formCount: "{n} / {max}",
   formLimitSr: "Up to {max} characters",
@@ -302,7 +302,7 @@ const EN = {
   formCheckFields: "Please check the marked fields.",
   formFailed: "That did not go through. Please try again.",
   formNetwork: "Could not reach the server. Please try again.",
-  aboutContactLead: "A question, an idea or just a hello. I read everything myself.",
+  aboutContactLead: "Got a question or an idea, or just want to say hi? Write me.",
 
   // Coding
   codingScope: "{range}, {hours}h tracked",
@@ -465,11 +465,11 @@ const DE: Messages = {
   lifeCheckingLine: "Ich frage Discord.",
   lifeOfflineLine: "Gerade nicht auf Discord. Was ich zuletzt gespielt und gehört habe, steht weiter unten.",
   lifeOnlineIdleLine: "Online, spiele und höre gerade nichts.",
-  lifeUnreachableLine: "Mein Status ist gerade nicht abrufbar. Die Listen darunter hängen nicht davon ab.",
+  lifeUnreachableLine: "Discord antwortet gerade nicht. Die Listen darunter gehen trotzdem.",
   lifeNowBuilding: "baue",
   lifeNowPlaying: "spiele",
   lifeNowTinkering: "bastle",
-  lifeNowGrowing: "ziehe",
+  lifeNowGrowing: "gieße",
 
   minutesPerDay: "Minuten pro Tag",
   clickDayToDrill: "Tag anklicken für Details",
@@ -528,7 +528,7 @@ const DE: Messages = {
   guestbookSending: "Wird eingetragen…",
   guestbookSent: "Danke fürs Eintragen. Dein Eintrag erscheint hier, sobald ich ihn freigegeben habe.",
   guestbookTooMany: "Gerade ein bisschen viele. Bitte versuch es etwas später noch einmal.",
-  guestbookInvite: "Hinterlass einen Gruß oder einen Gedanken. Ich lese jeden Eintrag, bevor er erscheint.",
+  guestbookInvite: "Sag Hallo oder lass was da. Ich lese jeden Eintrag, bevor er erscheint.",
   formCount: "{n} / {max}",
   formLimitSr: "Höchstens {max} Zeichen",
   formErrRequired: "Bitte füll das aus.",
@@ -536,7 +536,7 @@ const DE: Messages = {
   formCheckFields: "Bitte prüf die markierten Felder.",
   formFailed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   formNetwork: "Der Server ist nicht erreichbar. Bitte versuch es noch einmal.",
-  aboutContactLead: "Eine Frage, eine Idee oder einfach Hallo. Ich lese alles selbst.",
+  aboutContactLead: "Frage, Idee oder einfach Hallo sagen? Schreib mir.",
 
   codingScope: "{range}, {hours} Std. erfasst",
   codingHoursUnit: "Std.",
