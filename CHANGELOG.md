@@ -5,6 +5,9 @@
 - **Your own cover images.** In the admin's page editor, select the Played or Listening block to
   find the "Cover images" card. Choose an image from the library for a game, song or artist, and the site shows it
   everywhere. "Use automatic" removes your choice.
+- **Fewer wrong game covers.** A cover from the game database RAWG is used only when the
+  game's name matches. Covers found earlier are looked up once more, so a few games may
+  switch to their Discord image or an initials tile.
 
 ## 4.1.1
 

@@ -33,13 +33,13 @@ interface RawgSearchResponse {
 }
 
 const HOST = "https://api.rawg.io/api";
+/** How many results to look through for one with the asked-for name. */
+const RESULTS = 5;
 
 /**
- * Search RAWG for a game by name, returning the top match (or null if none).
- *
- * `search_precise` biases toward exact-name hits over fuzzy ones: the sampler
- * hands over the name Discord detected, which is usually the real title, so a
- * precise match is what's wanted. Returns a typed Result: a down/slow RAWG is
+ * Search RAWG for a game by name, returning the first result that carries that
+ * name, or null. RAWG's ranking is fuzzy even with `search_precise`, and a wrong
+ * cover is worse than none: the Discord image or a tile stands in. Returns a typed Result: a down/slow RAWG is
  * expected, and the sweep degrades (leaves the name unresolved, retries next run)
  * rather than throwing.
  */
@@ -48,9 +48,20 @@ export async function searchRawgGame(name: string, config: RawgConfig): Promise<
   const q = encodeURIComponent(name);
   const opts = config.fetchImpl ? { fetchImpl: config.fetchImpl } : {};
   const res = await fetchJson<RawgSearchResponse>(
-    `${HOST}/games?key=${key}&search=${q}&search_precise=true&page_size=1`,
+    `${HOST}/games?key=${key}&search=${q}&search_precise=true&page_size=${RESULTS}`,
     opts,
   );
   if (!res.ok) return err(res.error);
-  return ok(res.value.results?.[0] ?? null);
+  const wanted = comparable(name);
+  return ok(res.value.results?.find((game) => comparable(game.name) === wanted) ?? null);
+}
+
+/** A name without the differences that do not make it another game: case,
+ *  accents, punctuation, spacing and trademark signs. */
+function comparable(name: string): string {
+  return name
+    .replace(/[™®©]/g, "") // before NFKD, which spells ™ out as "TM"
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
 }

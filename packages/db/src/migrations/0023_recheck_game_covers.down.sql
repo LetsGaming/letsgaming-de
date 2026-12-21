@@ -1,0 +1,1 @@
+-- Nothing to restore: the table is a cache and the metadata sweep refills it.

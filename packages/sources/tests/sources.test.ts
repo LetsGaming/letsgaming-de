@@ -41,6 +41,26 @@ test("rawg: normalize picks cover art + first genre, tolerates gaps", () => {
   assert.deepEqual(normalizeRawgGame({ name: "X", background_image: null, genres: [] }), {});
 });
 
+const rawgResults = (...names: string[]) =>
+  (async () =>
+    new Response(JSON.stringify({ results: names.map((name) => ({ name })) }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    })) as typeof fetch;
+
+const search = async (query: string, ...names: string[]) => {
+  const res = await searchRawgGame(query, { apiKey: "k", fetchImpl: rawgResults(...names) });
+  assert.equal(res.ok, true);
+  return res.ok ? (res.value?.name ?? null) : undefined;
+};
+
+test("rawg: a result counts only when its name is the one asked for", async () => {
+  assert.equal(await search("Deadlock", "Deadlock VR Arena", "DEADLOCK"), "DEADLOCK");
+  assert.equal(await search("Deadlock", "Deadlock VR Arena"), null);
+  assert.equal(await search("Marvel's Spider-Man", "Marvel’s Spider Man™"), "Marvel’s Spider Man™");
+  assert.equal(await search("Pokemon", "Pokémon"), "Pokémon");
+});
+
 test("rawg: search returns the top match, null when RAWG has none", async () => {
   const hit = (async () =>
     new Response(
