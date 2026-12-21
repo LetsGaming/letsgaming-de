@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.1.1
 
 - **Top songs** on Home show the listening time they are ranked by, not the play count.
 - **German times** write days as "2 Tg." instead of "2 T".
