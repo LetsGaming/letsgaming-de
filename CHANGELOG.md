@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.1.0
 
 - **Calmer pages.** The full-width violet band is gone from Home, Code and About. The
   headline on Home is smaller, and all section headings share one size.
