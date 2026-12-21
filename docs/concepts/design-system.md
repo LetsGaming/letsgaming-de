@@ -3,7 +3,7 @@
 Values (colours, type scale, spacing, radii, motion, breakpoints) live in
 `apps/web/DESIGN.md`, which is the source of truth. On 2026-12-21 the owner
 lifted four rules described below for the public pages: "purple means now" (the
-bright violet now also carries display type, links and one colour field, and live
+bright violet now also carries display type and links, and live
 data is marked by the on-air marker plus a word), the motion limits (one entrance
 per page load and hover responses are allowed), the ban on light falloff (two
 tokens, on the screen and at the page top) and the 1040px column. The sections
@@ -192,7 +192,7 @@ one adapter + one registry line + one `SourceData` field."
 | Module | Source | States beyond `fresh` |
 |---|---|---|
 | `hero` | CMS | No avatar · no status line |
-| `week` | Wakapi, GitHub, observed play | A clause is dropped when its source is `stale` or `failed` (the module says so); nothing left, the module is absent |
+| `week` | Wakapi, observed play | A figure is left out when its source is `stale` or `failed` (the module says so); no figure left, the module is absent |
 | `recent` | GitHub | `empty` (no events) · `stale` · `failed` · one event |
 | `playing` | Observed play and listening | One group missing · neither, the module is absent |
 | `featured` | GitHub | `empty` (none pinned) · no description · `stale` |

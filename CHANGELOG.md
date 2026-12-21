@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Calmer pages.** The full-width violet band is gone from Home, Code and About. The
+  headline on Home is smaller, and all section headings share one size.
+- **This week** on Home is two numbers, hours coding and hours playing, each linking to
+  its page. The latest GitHub event is no longer repeated there.
+- **Games and music** lists games and songs the same way, side by side, and says which
+  days it covers.
+- **Smaller fixes.** The day names in the play-time grid line up with their rows, the
+  wave button reads "Wave hello", and an empty guestbook takes one line instead of a
+  headline.
+
 ## 4.0.1
 
 - **Wording.** The contact line on About, the guestbook invitation and the message for

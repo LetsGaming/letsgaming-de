@@ -71,7 +71,7 @@ const contributionCells = computed<HeatCell[]>(() => {
       </ul>
     </div>
     <div class="heat enter" style="--i: 1">
-      <HeatGrid :cells="contributionCells" :min-cell="8" :label='t("contributions")' legend />
+      <HeatGrid :cells="contributionCells" :min-cell="8" :cell-height="16" :label='t("contributions")' legend />
       <p class="heat-scope">{{ t("contributionsScope", { n: module.data.contributions.total }) }}</p>
     </div>
     <div class="dash2">
@@ -118,7 +118,7 @@ const contributionCells = computed<HeatCell[]>(() => {
   font-family: var(--f-d);
   font-stretch: 75%;
   font-weight: 800;
-  font-size: var(--fs-figure-xl);
+  font-size: var(--fs-figure);
   line-height: 0.9;
   letter-spacing: -0.01em;
   color: var(--live-ink);

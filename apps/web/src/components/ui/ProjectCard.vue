@@ -66,7 +66,6 @@ function onClick() {
   margin-inline: calc(var(--space-3) * -1);
   padding: var(--space-4) var(--space-3);
   border-top: 1px solid var(--line-1);
-  border-radius: var(--r-2);
   color: inherit;
   text-decoration: none;
   transition: background-color var(--dur-fast) ease;

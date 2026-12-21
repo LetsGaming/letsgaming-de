@@ -209,6 +209,13 @@ test("week: play hours follow the Show switches, and the module resolves to noth
   assert.equal(week(), undefined);
 });
 
+test("playing: the note names the window when games and songs share it", () => {
+  const playtime = [{ name: "A", minutes: 60, exact: true }];
+  assert.equal(playing({ playtime, playtimeWindowDays: 30, musicWindowDays: 30 })?.note, "last 30 days");
+  assert.equal(playing({ playtime })?.note, "last 14 days");
+  assert.equal(playing({ playtime, playtimeWindowDays: 30, musicWindowDays: 90 })?.note, undefined);
+});
+
 test("playing: top games and songs, capped, with hidden games and switched-off categories left out", () => {
   const playtime = ["A", "B", "C", "D", "E", "Secret"].map((name, i) => ({ name, minutes: 100 - i, exact: true }));
   const musicHistory = {

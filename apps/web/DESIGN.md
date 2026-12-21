@@ -101,7 +101,7 @@ components:
 
 Values below are the dark theme unless a light value is given. The light theme and all computed contrast ratios are in the tables. This file is the source of truth for values; `docs/concepts/design-system.md` explains the rules behind them.
 
-Status: this describes the site after the 2026-12-21 rework of the public pages. That rework kept the violet room of the 2026-11-18 redesign and lifted four of its rules, by the owner's decision: the bright violet is no longer reserved for "now", motion goes beyond the button press, light falloff and glow are allowed in named places, and the page is no longer a 1040px column. Findings against the older design are in `DESIGN-AUDIT.md`. Evidence for the earlier choices is in `docs/research/2026-11-18-redesign-research.md`.
+Status: this describes the site after the 2026-12-21 rework of the public pages. That rework kept the violet room of the 2026-11-18 redesign and lifted four of its rules, by the owner's decision: the bright violet is no longer reserved for "now", motion goes beyond the button press, light falloff and glow are allowed in named places, and the page is no longer a 1040px column. A second pass, also on 2026-12-21, removed the color fields and the large section type after the owner found them exhausting to look at. Findings against the older design are in `DESIGN-AUDIT.md`. Evidence for the earlier choices is in `docs/research/2026-11-18-redesign-research.md`.
 
 ## Overview
 
@@ -112,7 +112,7 @@ The site is a channel that is on air. It shows what is happening, it does not li
 ### Direction contract (2026-12-21)
 
 - **Thesis:** a channel that is on air. It refuses the developer homepage built from stacked modules, where every section is a small heading over small rows.
-- **World:** the violet room in both themes; bright violet carries display type, links and one full-width color field per page; violet light falloff appears as lighting on the screen and at the page top; type at poster scale (Archivo condensed). The signature only this site has is the on-air panel with its week grid: the real weekday by hour play data, with the cell for the current hour lit.
+- **World:** the violet room in both themes; bright violet carries display type, and links; violet light falloff appears as lighting on the screen and at the page top; the statement at poster scale (Archivo condensed), everything else at reading size. The signature only this site has is the on-air panel with its week grid: the real weekday by hour play data, with the cell for the current hour lit.
 - **Story:** within three seconds the visitor sees who this is and what he is doing now or did last, sees that the page is live data, and finds one clear next step per section into Code or Life.
 - **First viewport:** two columns on desktop. Left: the statement at poster scale, one paragraph of who, the primary link, the quiet links and the wave. Right: the on-air panel. On a phone the statement comes first and the panel follows directly.
 - **Risk:** a quiet week or a failed sync makes the panel thin. "Off air" is therefore a designed state that shows the last game, the last song and the week grid. With no history at all the panel says so, and with presence switched off it is not rendered.
@@ -123,7 +123,7 @@ Purple is the owner's favorite color and an explicit call for this site: the sch
 
 The feel is warm, plain and personal, with precise numbers underneath. It is one person's homepage that updates itself. It is not a marketing surface.
 
-Keywords: one violet world; a lit screen in the room; poster scale; one color field per page; imported color; freshness is a state; motion with a reason.
+Keywords: one violet world; a lit screen in the room; one large statement; calm sections; imported color; freshness is a state; motion with a reason.
 
 ## Colors
 
@@ -154,7 +154,6 @@ Ratios use the WCAG 2.x formula and are checked by `pnpm --filter web audit:a11y
 | `--line-control` | `#7d6a99` | `#8975a5` | Input and control borders, at least 3:1 |
 | `--heat-0..4` | `#261c33 #402d58 #5b407c #7854a3 #946cc7` | `#e9e3f2 #d1c3e6 #b9a0dd #a27ed1 #8c62c0` | Violet data ramp. Adjacent steps at least 1.32:1; top step on a card 4.51:1 (dark), 4.38:1 (light) |
 | `--heat-today` | `--live` | `--live` | The brightest cell: today, when it has activity (1.64:1 against the top step in dark, 1.48:1 in light, plus the hue and chroma jump) |
-| `--field` | `#6424a8` | same | The full-width color field. `--on-field` (white) on it: 8.9:1. `--on-field-soft` `#e6d6ff`: 6.54:1 |
 | `--screen` | `#1d0d33` | same | The on-air panel ground, dark in both themes. `--screen-ink` `#f1eafb`: 15.46:1. `--screen-muted` `#c2b0dc`: 9.1:1 (7.94:1 on `--screen-2` `#2b1848`). `--screen-live-ink` `#d2b3fe`: 10.04:1. `--screen-control` `#8b74b4`: 4.54:1 |
 | `--screen-heat-0..4` | `#2d1b47 #4a2f73 #6a42a3 #8a5bd0 #a97bf0` | same | The week grid ramp on the screen. Adjacent steps 1.43:1 to 1.54:1 |
 | `--screen-lit` | `#e2c8ff` | same | The lit cell and the on-air dot, with `--glow-lit` |
@@ -169,9 +168,11 @@ There is no "faint" text token. Every candidate failed 4.5:1 on raised surfaces.
 
 **The room is violet.** Surfaces, lines, ink and the data ramp all carry the hue. No gray ground, no gray text. A new neutral is a violet at low chroma, never a true gray.
 
-**Bright violet carries the page; "now" has its own marker.** Until 2026-12-21 the brightest violet (`--live`, `--live-ink`, `--live-solid`) was reserved for live data, the one primary action and the focus ring. The owner lifted that rule. It may now carry display type, links, hover states and the color field. Because color alone no longer says "now", live data is marked by the on-air marker (the lit dot with `--glow-lit`, pulsing) together with a word ("On air", a source label), never by color alone.
+**Bright violet carries the page; "now" has its own marker.** Until 2026-12-21 the brightest violet (`--live`, `--live-ink`, `--live-solid`) was reserved for live data, the one primary action and the focus ring. The owner lifted that rule. It may now carry display type, links and hover states. Because color alone no longer says "now", live data is marked by the on-air marker (the lit dot with `--glow-lit`, pulsing) together with a word ("On air", a source label), never by color alone.
 
-**One color field per page.** A full-width band in `--field` (class `bleed`, `--bleed: var(--field)`) owns one section. More than one per page turns the device into a pattern.
+**No full-width color fields.** Sections sit on the page ground. The 4.0.0 look had one violet band per page, and the owner found it exhausting to look at: it was the largest and most saturated thing on the screen.
+
+**One loud thing per page.** On Home that is the statement, with the on-air panel as the one signature. Section headings share one size, and no list item or card title goes above `--fs-h1`.
 
 **The screen is for observed activity.** The `--screen` surface is used by the on-air panel and by presence. It is not a general dark card.
 
@@ -207,9 +208,8 @@ Three faces, self-hosted through `@fontsource`. Availability of the Atkinson pac
 | `--fs-h1` | clamp(2.25rem, 1.5rem + 3vw, 3.25rem) | Area page title |
 | `--fs-display` | clamp(2.5rem, 1.6rem + 4vw, 4.25rem) | Home hero only; Archivo width 75, weight 700 |
 | `--fs-figure` | clamp(2rem, 1.4rem + 2.5vw, 3rem) | Big stat numbers; Archivo, tabular figures |
-| `--fs-poster` | clamp(3rem, 1.1rem + 7.4vw, 7.25rem) | The Home statement; Archivo width 68, weight 700 |
+| `--fs-poster` | clamp(2.75rem, 1.4rem + 5.2vw, 5.5rem) | The Home statement and the error page code; Archivo width 68, weight 700 |
 | `--fs-figure-xl` | clamp(3.25rem, 2rem + 5.2vw, 6rem) | The one leading figure or title of a section |
-| `--fs-section` | clamp(1.75rem, 1.25rem + 2.1vw, 2.875rem) | Section headings (`ModuleSection`); Archivo width 75, weight 700 |
 | `--fs-lede` | clamp(1.1875rem, 1.05rem + 0.5vw, 1.4375rem) | Lede paragraphs and leading descriptions |
 
 Line height: display 1.0, headings 1.15, body 1.55. Measure: prose at most 66ch. Tracking: none on body; display -0.01em. The body size stays at or above 16px.
@@ -220,7 +220,7 @@ No uppercase, letter-spaced labels on the public site. The CMS keeps a smaller d
 
 A 4px-based scale with large steps between groups: 4, 8, 12, 16, 24, 32, 48, 64, 96 (`--space-1` to `--space-9`). Related items sit close; unrelated groups sit far. Two section gaps on purpose: 48px between related modules, 96px before an unrelated group.
 
-Containers: `.wrap` is `--w-page` (1240px) with `--pad-page` side padding. Reading text uses a 66ch column (`--w-read`). A section may span the viewport with the `bleed` class: the color is a clipped spread shadow, so the band adds no width.
+Containers: `.wrap` is `--w-page` (1240px) with `--pad-page` side padding. Reading text uses a 66ch column (`--w-read`).
 
 During migration the old `--sp-*` tokens stay as aliases. Plan Step 10 removes them.
 
@@ -312,7 +312,7 @@ Removed: hobby gradient tile, teaser box, round arrow badge, pill-shaped "Pinned
 
 Layout differs between pages on purpose, so no single arrangement becomes the identity.
 
-- **Home:** the statement beside the on-air panel, the week as one sentence on the color field, one leading project at poster scale, a cover wall led by the most played game, a dated feed, the guestbook.
+- **Home:** the statement beside the on-air panel, the week as two figures, one leading project with two rows under it, games and songs as two ranked lists, a dated feed, the guestbook.
 - **Code:** dense data in a wide container: figure row, full-width heatmap, dated list, table rows, one card.
 - **Life:** imported color leads; one anchor widget; a poster-style Wrapped; a varied gallery.
 - **About and posts:** one reading column, no containers.
@@ -340,7 +340,7 @@ A layout family appears at most once per page. At most two `ModuleCard` per page
 ### Don't
 
 - Don't open a section with a row of equal figure and caption tiles, and don't build icon, title and tagline grids.
-- Don't use a second color field on one page, and don't use the screen surface as a general card.
+- Don't paint a section in a saturated color, and don't use the screen surface as a general card.
 - Don't write a raw gradient in a component, and don't fake depth with a glow.
 - Don't add uppercase tracked labels, middle-dot meta strings, or `→` on link text.
 - Don't give two sections on one page the same layout family.

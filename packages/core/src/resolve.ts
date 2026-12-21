@@ -736,6 +736,8 @@ export function resolveSiteView(input: ResolveInput): SiteView {
         };
       }
       case "playing": {
+        const gameDays = input.playtimeWindowDays ?? (content.playtime ?? defaultPlaytimeSettings()).defaultRange;
+        const songDays = input.musicWindowDays ?? (content.music ?? defaultMusicSettings()).defaultRange;
         const pShow = content.presence?.show ?? defaultPresenceSettings().show;
         const games = pShow.includes("game")
           ? playtimeRows(input.playtime ?? [], input.gameMeta)
@@ -749,7 +751,15 @@ export function resolveSiteView(input: ResolveInput): SiteView {
         return {
           id: descriptor.id,
           kind: "playing",
-          data: { heading, note, games, songs, moreHref: targetHref(navView, AREA.life) },
+          data: {
+            heading,
+            note:
+              note ??
+              (gameDays === songDays ? T(`lastDays${gameDays}`) : undefined),
+            games,
+            songs,
+            moreHref: targetHref(navView, AREA.life),
+          },
         };
       }
       case "recent": {

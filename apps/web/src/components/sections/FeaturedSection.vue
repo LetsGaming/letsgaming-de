@@ -36,7 +36,11 @@ function open(name: string) {
       <Freshness :freshness="module.data.freshness" />
       <SmartLink class="more" :href="module.data.moreHref" @click="() => trackClick('project-more')">{{ t("seeAllWork") }}</SmartLink>
     </template>
-    <template v-if="module.data.projects.length">
+    <div
+      v-if="module.data.projects.length"
+      class="feat"
+      :class="{ split: module.data.projects.length > 1 && !hasShot(module.data.projects[0]!) }"
+    >
       <template v-for="(p, i) in module.data.projects" :key="p.id">
         <SmartLink v-if="i === 0" class="lead" :class="{ 'lead-type': !hasShot(p) }" :href="p.href" @click="open(p.name)">
           <div v-if="hasShot(p)" class="shot">
@@ -61,12 +65,24 @@ function open(name: string) {
           </SmartLink>
         </li>
       </ul>
-    </template>
+    </div>
     <p v-else class="sub">{{ t("emptyFeatured") }}</p>
   </ModuleSection>
 </template>
 
 <style scoped>
+@container (min-width: 800px) {
+  .feat.split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: start;
+  }
+  .feat.split .rows {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 0;
+  }
+}
 .lead {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -107,7 +123,8 @@ function open(name: string) {
 .name {
   margin: 0;
   font-family: var(--f-d);
-  font-weight: 600;
+  font-stretch: 75%;
+  font-weight: 700;
   font-size: var(--fs-h1);
   line-height: 1.1;
   color: var(--ink-strong);

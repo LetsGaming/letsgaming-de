@@ -245,7 +245,7 @@ const EN = {
   onAirGridNow: "now",
   onAirEmpty: "Nothing recorded yet. This fills up once I play or listen to something.",
   onAirPanelLabel: "What I am doing right now",
-  waveButton: "Wave",
+  waveButton: "Wave hello",
   waveLabel: "Wave hello",
   waveCount: "{n} waves",
   waveDone: "Waved",

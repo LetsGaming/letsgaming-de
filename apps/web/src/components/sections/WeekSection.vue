@@ -17,7 +17,7 @@ const ACTION_BY_ROLE: Record<WeekFigure["role"], ClickAction> = { code: "week-co
 </script>
 
 <template>
-  <ModuleSection :id="module.id" :heading="module.data.heading">
+  <ModuleSection :id="module.id" :heading="module.data.heading" gap="tight">
     <template #note>
       <span v-if="module.data.note" class="note">{{ module.data.note }}</span>
       <Freshness :freshness="module.data.freshness" />
@@ -59,8 +59,14 @@ const ACTION_BY_ROLE: Record<WeekFigure["role"], ClickAction> = { code: "week-co
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  min-height: 24px;
   color: inherit;
   text-decoration: none;
+}
+@media (pointer: coarse) {
+  .fig {
+    min-height: 44px;
+  }
 }
 .n {
   font-family: var(--f-d);
