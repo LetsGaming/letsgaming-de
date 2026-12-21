@@ -136,6 +136,8 @@ export function setOptedOut(optout: boolean) {
   if (optout) {
     enabled = false;
     queue = [];
+    // So the visit the server still holds open is dropped, not counted later.
+    if (apiBase && siteEnabled) post({ objection: true });
   } else if (analyticsAllowed()) {
     // Opting back in mid-visit: register the current section so it counts.
     enabled = true;
@@ -154,7 +156,12 @@ function q(d: TrackEvent["d"], k: string) {
 }
 
 function send(events: TrackEvent[]) {
-  const body = JSON.stringify({ events });
+  // Asked again at the moment of sending: another tab may have opted out since.
+  if (mayReport()) post({ events });
+}
+
+function post(payload: { events: TrackEvent[] } | { objection: true }) {
+  const body = JSON.stringify(payload);
   // text/plain keeps this a CORS-"simple" request (no preflight for beacons).
   const blob = new Blob([body], { type: "text/plain;charset=UTF-8" });
   const url = apiUrl("/api/pulse");

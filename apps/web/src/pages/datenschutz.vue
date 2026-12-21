@@ -100,7 +100,9 @@ useSeo({
       <b>„Global Privacy Control“</b> oder über <b>Einstellungen</b> (Zahnrad-Symbol oben
       rechts) → „Anonyme Nutzungsstatistik“. Aufrufe mit Widerspruch werden nicht zu Besuchen
       zusammengefasst und nicht ausgewertet; sie gehen lediglich als anonyme Gesamtzahl
-      („Aufrufe mit Widerspruch“) in die Statistik ein.
+      („Aufrufe mit Widerspruch“) in die Statistik ein. Widersprechen Sie während eines Besuchs, wird
+      auch der noch offene Besuch verworfen. Dafür sendet Ihr Browser dem Server beim Abschalten
+      einmal die Mitteilung, dass Sie widersprechen.
     </p>
 
     <h2>Cookies &amp; lokale Speicherung</h2>

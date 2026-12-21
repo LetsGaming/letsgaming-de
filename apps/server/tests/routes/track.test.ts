@@ -42,6 +42,19 @@ test("records valid engagement events and drops invalid ones", async () => {
   await app.close();
 });
 
+test("an opt-out notice from the script is accepted and records nothing", async () => {
+  const { app, store } = await appWithStore();
+  const res = await app.inject({
+    method: "POST",
+    url: "/api/pulse",
+    headers: { "content-type": "text/plain" },
+    payload: JSON.stringify({ objection: true }),
+  });
+  assert.equal(res.statusCode, 204);
+  assert.deepEqual(store.analytics.topHourly("tab", "0000", "9999"), []);
+  await app.close();
+});
+
 test("rejects a malformed body (400)", async () => {
   const { app } = await appWithStore();
   const res = await app.inject({

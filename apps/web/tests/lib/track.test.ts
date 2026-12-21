@@ -15,6 +15,7 @@ type Entry = {
 };
 
 let sent: TrackEvent[][] = [];
+let notices = 0;
 let pending: Promise<void>[] = [];
 let observerCb: ((entries: Entry[]) => void) | undefined;
 let visibility = "visible";
@@ -63,6 +64,7 @@ function setVisibility(v: string) {
 beforeEach(() => {
   vi.useFakeTimers();
   sent = [];
+  notices = 0;
   pending = [];
   observerCb = undefined;
   observed = [];
@@ -72,7 +74,11 @@ beforeEach(() => {
     configurable: true,
     value: (_url: string, blob: Blob) => {
       pending.push(
-        blob.text().then((t) => void sent.push((JSON.parse(t) as { events: TrackEvent[] }).events)),
+        blob.text().then((t) => {
+          const body = JSON.parse(t) as { events?: TrackEvent[]; objection?: boolean };
+          if (body.objection) notices++;
+          else sent.push(body.events ?? []);
+        }),
       );
       return true;
     },
@@ -111,6 +117,35 @@ describe("module observation", () => {
     show("hero");
     const seen = (await batches()).flat().filter((e) => e.d === "module");
     expect(seen).toEqual([{ d: "module", k: "hero" }]);
+  });
+});
+
+describe("opting out", () => {
+  const clearCookie = () => void (document.cookie = "lg_optout=1; Max-Age=0; Path=/");
+  afterEach(clearCookie);
+
+  it("tells the server to drop the visit and sends nothing afterwards", async () => {
+    const { initTracking, setOptedOut, trackSwitch } = await load();
+    initTracking("home");
+    await batches();
+    sent = [];
+    setOptedOut(true);
+    trackSwitch("code");
+    window.dispatchEvent(new Event("pagehide"));
+    expect(await batches()).toEqual([]);
+    expect(notices).toBe(1);
+  });
+
+  it("also silences a tab that was already open when another one opted out", async () => {
+    const { initTracking, trackSwitch } = await load();
+    initTracking("home");
+    await batches();
+    sent = [];
+    document.cookie = "lg_optout=1; Path=/"; // what the other tab's toggle does
+    trackSwitch("code");
+    show("hero");
+    window.dispatchEvent(new Event("pagehide"));
+    expect(await batches()).toEqual([]);
   });
 });
 

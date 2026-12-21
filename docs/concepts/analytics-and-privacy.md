@@ -76,7 +76,11 @@ the server. Until a list has loaded, its crawlers count as declared.
 A request with `DNT: 1`, `Sec-GPC: 1` or the opt-out cookie `lg_optout=1` is never
 grouped into a visit. It is counted in one anonymous total (`req`, key
 `objection`), or as automation when it says or shows that it is. The script's
-events from such a request are discarded. The cookie is the only cookie the site
+events from such a request are discarded. An objection also drops the visit that is
+still open for that client, so the pages seen before opting out are not counted
+either. The Settings toggle tells the API at once (`{"objection": true}` on
+`/api/pulse`), because the cookie is not sent to an API on another host, and the
+script checks the choice again before every send. The cookie is the only cookie the site
 sets. Only the Settings toggle sets it. It holds a fixed value and no identifier.
 
 ## The counters

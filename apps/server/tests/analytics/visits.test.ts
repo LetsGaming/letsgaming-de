@@ -65,6 +65,28 @@ test("a browser navigation with no script is likely human, with its pages and so
   assert.equal(count("req", "likely"), 2);
 });
 
+test("an objection discards the visit already open for that client, pages included", () => {
+  for (const soft of [false, true]) {
+    const { assembler, count, hits } = setup();
+    assembler.hit(browser());
+    assembler.hit(browser({ path: "/code", objection: true, ...(soft ? { soft: true } : {}) }));
+    assert.equal(assembler.openCount, 0, `soft=${soft}`);
+    assembler.flush();
+    assert.equal(count("v_page"), 0);
+    assert.equal(count("v_class"), 0);
+    assert.equal(hits.filter((h) => h.key !== "objection").length, 0);
+  }
+});
+
+test("forgetting a client writes nothing and leaves other visits alone", () => {
+  const { assembler, hits } = setup();
+  assembler.hit(browser());
+  assembler.hit(browser({ ip: "198.51.100.8" }));
+  assembler.forget("198.51.100.7", CHROME);
+  assert.equal(assembler.openCount, 1);
+  assert.equal(hits.length, 0);
+});
+
 test("interaction reported by the page makes the visit high confidence and records goals", () => {
   const { assembler, count, keys } = setup();
   assembler.hit(browser());

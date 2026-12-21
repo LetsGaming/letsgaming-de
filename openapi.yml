@@ -475,14 +475,21 @@ paths:
         hourly counters, and attached in memory to the open visit of the same client as
         evidence. No cookie is set, the payload has no identifier, no event rows are stored, and
         the time bucket is assigned server-side. A request with `DNT: 1`, `Sec-GPC: 1` or the
-        opt-out cookie is answered and dropped. Returns `204` with no body.
+        opt-out cookie is answered and its events dropped, and the open visit of that client is
+        discarded. A body of `{"objection": true}`, sent by the Settings toggle, does the same.
+        Returns `204` with no body.
       security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/PulseBatch"
+              oneOf:
+                - $ref: "#/components/schemas/PulseBatch"
+                - type: object
+                  required: [objection]
+                  properties:
+                    objection: { type: boolean, enum: [true] }
           text/plain:
             schema:
               type: string
@@ -491,7 +498,7 @@ paths:
         "204":
           description: Accepted (valid events folded into counters). No body.
         "400":
-          description: Unparseable body or missing `events` array.
+          description: Unparseable body, or neither `events` nor `objection`.
         "429":
           description: Per-IP rate limit exceeded.
 

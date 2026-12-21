@@ -82,7 +82,12 @@ export function registerTrackRoutes(
       const v = req.headers[name];
       return Array.isArray(v) ? v[0] : v;
     };
-    if (!env.analyticsScript || hasObjection(header)) return reply.code(204).send();
+    const forget = () => {
+      visits.forget(clientAddress(req), header("user-agent") ?? "");
+      return reply.code(204).send();
+    };
+    if (hasObjection(header)) return forget();
+    if (!env.analyticsScript) return reply.code(204).send();
 
     // Body arrives as text/plain (sendBeacon, to avoid a CORS preflight) or JSON.
     let parsed: unknown = req.body;
@@ -93,6 +98,9 @@ export function registerTrackRoutes(
         throw badRequest("Malformed event payload.");
       }
     }
+    // The script's notice that the visitor has just opted out. The API may sit on
+    // another host than the site, where the opt-out cookie never arrives.
+    if ((parsed as { objection?: unknown })?.objection === true) return forget();
     const events = (parsed as { events?: unknown })?.events;
     if (!Array.isArray(events)) throw badRequest("events must be an array.");
 

@@ -129,6 +129,8 @@ export interface VisitAssembler {
   api(call: ApiCall): void;
   /** Events the in-page script posted. */
   script(ip: string, ua: string, events: readonly ScriptEvent[]): void;
+  /** Drop a client's open visit without counting it: they have objected. */
+  forget(ip: string, ua: string): void;
   /** Close visits that have been idle too long. */
   sweep(): void;
   /** Close every open visit (shutdown, day change). */
@@ -220,6 +222,12 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
     return visit;
   };
 
+  /** An objection covers what is still in memory too, not only what comes next. */
+  const forget = (ip: string, ua: string): void => {
+    rotate();
+    open.delete(keyOf(ip, ua));
+  };
+
   const start = (key: string): OpenVisit => {
     if (open.size >= MAX_OPEN_VISITS) {
       const oldest = open.entries().next().value;
@@ -267,7 +275,7 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
     hit(record) {
       rotate();
       if (record.soft) {
-        if (record.objection) return;
+        if (record.objection) return forget(record.ip, record.ua);
         const visit = live(keyOf(record.ip, record.ua));
         if (visit) addMove(visit, pathKey(pathOf(record.path)));
         return;
@@ -281,6 +289,7 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
       // An objection means no grouping at all. The request is still counted, as
       // automation when it says or shows that it is, otherwise as one anonymous total.
       if (record.objection) {
+        forget(record.ip, record.ua);
         const key = signal.declared ? "auto" : signal.kind === "automated" ? "likely_auto" : "objection";
         options.record([{ bucket: hourBucket(now()), dimension: "req", key }]);
         return;
@@ -310,6 +319,8 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
       visit.recentPages.push(t);
       if (visit.recentPages.length > RATE_MAX_PAGES) visit.reasons.add(HEADER_RULE.rate);
     },
+
+    forget,
 
     api(call) {
       rotate();
