@@ -2,7 +2,7 @@
 
 Audit of the site as of 2026-11-18 against `DESIGN.md` and the findings in `docs/research/2026-11-18-redesign-research.md`.
 
-Status column: `open` until the step in `docs/plans/` resolves it. At the end of the redesign each row gets the resolving commit hash.
+Status column: `open` until a redesign step resolves it; a resolved row names that step.
 
 | ID | Status | Where | Problem |
 |---|---|---|---|
