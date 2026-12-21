@@ -28,7 +28,7 @@ function trim(x: number, locale: Locale): string {
 /** Unit labels for `relativeTime`, per locale. German reads "vor 2 Std", so it carries a space. */
 const AGE_UNITS: Record<Locale, { m: string; h: string; d: string; w: string; mo: string; y: string }> = {
   en: { m: "m", h: "h", d: "d", w: "w", mo: "mo", y: "y" },
-  de: { m: " Min", h: " Std", d: " T", w: " Wo", mo: " Mon", y: " J" },
+  de: { m: " Min", h: " Std", d: " Tg.", w: " Wo", mo: " Mon", y: " J" },
 }
 
 /**

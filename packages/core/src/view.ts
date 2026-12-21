@@ -218,8 +218,6 @@ export interface HeroView {
     timeZone: string;
     /** The owner's handle, shown in the panel head. */
     handle: string;
-    /** Where the panel's "all games and music" link goes. */
-    moreHref: string;
   };
 }
 

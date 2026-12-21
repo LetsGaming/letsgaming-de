@@ -33,7 +33,7 @@ test("compact numbers and ages follow the locale", () => {
   assert.equal(compactNumber(428, "de"), "428");
   assert.equal(relativeTime("2026-01-01T11:55:00Z", now, "de"), "5 Min");
   assert.equal(relativeTime("2026-01-01T10:00:00Z", now, "de"), "2 Std");
-  assert.equal(relativeTime("2025-12-30T12:00:00Z", now, "de"), "2 T");
+  assert.equal(relativeTime("2025-12-30T12:00:00Z", now, "de"), "2 Tg.");
   assert.equal(relativeTime("2025-12-20T12:00:00Z", now, "de"), "1 Wo");
   assert.equal(relativeTime("2025-11-01T12:00:00Z", now, "de"), "2 Mon");
   assert.equal(relativeTime("2024-01-01T12:00:00Z", now, "de"), "2 J");

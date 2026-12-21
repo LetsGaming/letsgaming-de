@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Top songs** on Home show the listening time they are ranked by, not the play count.
+- **German times** write days as "2 Tg." instead of "2 T".
+- **The on-air panel** no longer has its own "All games and music" link. The one above
+  the lists stays.
+
 ## 4.1.0
 
 - **Calmer pages.** The full-width violet band is gone from Home, Code and About. The

@@ -67,7 +67,7 @@ describe("PlayingSection", () => {
 		expect(rows[1]!.text()).toContain("+");
 		expect(rows[2]!.text()).toContain("Tek It");
 		expect(rows[2]!.text()).toContain("Cafune");
-		expect(rows[2]!.text()).toContain("7×");
+		expect(rows[2]!.text().replace(/\s/g, "")).toContain("30min");
 	});
 
 	it("has one link, to the area that holds the rest", () => {

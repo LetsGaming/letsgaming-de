@@ -52,7 +52,7 @@ const artSrc = (url?: string) => (url ? presenceMediaUrl({ url }) : undefined);
         :highlight="i === 0"
         variant="type"
       >
-        {{ s.plays }}×
+        <Duration :minutes="s.minutes" />
       </RankedRow>
     </div>
     </div>

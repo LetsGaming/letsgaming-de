@@ -89,8 +89,7 @@
           "onAir": {
             "heat": [],
             "timeZone": "Europe/Berlin",
-            "handle": "LetsGaming",
-            "moreHref": "/life"
+            "handle": "LetsGaming"
           }
         }
       },
@@ -416,8 +415,7 @@
           "onAir": {
             "heat": [],
             "timeZone": "Europe/Berlin",
-            "handle": "LetsGaming",
-            "moreHref": "/life"
+            "handle": "LetsGaming"
           }
         }
       },

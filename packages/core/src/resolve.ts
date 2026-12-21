@@ -652,7 +652,6 @@ export function resolveSiteView(input: ResolveInput): SiteView {
           heat: show.includes("game") ? (input.playHistory?.heat ?? []) : [],
           timeZone: input.playHistory?.timeZone ?? DEFAULT_TIMEZONE,
           handle: content.meta.handle,
-          moreHref: targetHref(navView, AREA.life),
         };
 
         // The first-paint decision is "where do I go next", so an internal primary

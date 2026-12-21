@@ -672,8 +672,8 @@ test("resolver-emitted chrome follows the locale (stat labels, repo meta, event 
   const [starred, unstarred] = projectsDe.data.projects;
   // A star count is social proof; printing it at zero says the opposite once per
   // card, so it's omitted below one. Freshness stays either way.
-  assert.deepEqual(starred?.meta, ["★ 3", "vor 2 T aktualisiert"]);
-  assert.deepEqual(unstarred?.meta, ["vor 2 T aktualisiert"]);
+  assert.deepEqual(starred?.meta, ["★ 3", "vor 2 Tg. aktualisiert"]);
+  assert.deepEqual(unstarred?.meta, ["vor 2 Tg. aktualisiert"]);
 
   // Same input, English locale, the numbers don't move, only the words.
   const enView = resolveSiteView({ content, ...at, locale: "en" });

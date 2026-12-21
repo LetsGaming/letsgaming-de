@@ -11,10 +11,8 @@
 import { computed } from "vue";
 import type { HeroView, MessageKey } from "@lg/core";
 import { presenceMediaUrl } from "../../lib/api";
-import { trackClick } from "../../lib/track";
 import { usePresence } from "~/composables/usePresence";
 import { useT } from "~/composables/useT";
-import SmartLink from "./SmartLink.vue";
 import WeekGrid from "./WeekGrid.vue";
 
 const props = defineProps<{
@@ -115,9 +113,6 @@ const monogram = (title: string) => title.replace(/[^\p{L}\p{N}]/gu, "").charAt(
       <WeekGrid :heat="onAir.heat" :time-zone="onAir.timeZone" :label="t('onAirGrid')" />
     </div>
 
-    <SmartLink class="oa-more" :href="onAir.moreHref" @click="() => trackClick('playing-more')">{{
-      t("allGamesMusic")
-    }}</SmartLink>
   </aside>
 </template>
 
@@ -256,29 +251,5 @@ const monogram = (title: string) => title.replace(/[^\p{L}\p{N}]/gu, "").charAt(
   margin: 0;
   font-size: var(--fs-small);
   color: var(--screen-muted);
-}
-.oa-more {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--screen-live-ink);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.25em;
-}
-.oa-more:hover {
-  color: var(--screen-ink);
-  text-decoration-thickness: 2px;
-}
-.oa-more:focus-visible {
-  outline-color: var(--screen-lit);
-}
-@media (pointer: coarse) {
-  .oa-more {
-    min-height: 44px;
-  }
 }
 </style>

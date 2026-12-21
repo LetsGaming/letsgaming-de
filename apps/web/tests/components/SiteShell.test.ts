@@ -42,7 +42,7 @@ const site = {
 				],
 				presenceEnabled: false,
 				waves: 0,
-				onAir: { heat: [], timeZone: "Europe/Berlin", handle: "LetsGaming", moreHref: "/life" },
+				onAir: { heat: [], timeZone: "Europe/Berlin", handle: "LetsGaming" },
 			},
 		},
 		activity: {

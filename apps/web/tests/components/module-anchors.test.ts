@@ -36,7 +36,7 @@ const view = (): SiteView => ({
         links: [{ id: "gh", label: "GitHub", href: "https://github.com/x", primary: false }],
         presenceEnabled: false,
         waves: 0,
-        onAir: { heat: [], timeZone: "Europe/Berlin", handle: "LetsGaming", moreHref: "/life" },
+        onAir: { heat: [], timeZone: "Europe/Berlin", handle: "LetsGaming" },
       },
     },
     now: { id: "now", kind: "now", data: { heading: "Right now", items: [] } },
@@ -56,7 +56,7 @@ describe("every module is one element carrying its id", () => {
     }
   });
 
-  it("the panel has exactly one child per module — no fragments", () => {
+  it("the panel has exactly one child per module: no fragments", () => {
     // This is the canvas's whole assumption. It used to be false and nothing said.
     const w = mount(SitePanels, { props: { site: view(), area: "home" } });
     const panel = w.find(".panel");
