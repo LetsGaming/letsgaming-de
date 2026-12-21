@@ -63,7 +63,7 @@ watch(
 <style scoped>
 .rr {
   display: grid;
-  grid-template-columns: var(--space-5) 48px minmax(0, 1fr) auto;
+  grid-template-columns: var(--space-5) 56px minmax(0, 1fr) auto;
   gap: var(--space-3);
   align-items: center;
   padding: var(--space-3) 0;
@@ -81,8 +81,8 @@ watch(
   color: var(--ink-strong);
 }
 .rr-art {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   border-radius: var(--r-2);
   object-fit: cover;
   display: block;
@@ -98,6 +98,12 @@ watch(
 }
 .rr-body {
   min-width: 0;
+}
+.rr:hover .rr-name {
+  color: var(--live-ink);
+}
+.rr-name {
+  transition: color var(--dur-fast) var(--ease-out);
 }
 .rr-name {
   display: block;

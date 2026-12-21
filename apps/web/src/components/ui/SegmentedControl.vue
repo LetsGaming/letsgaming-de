@@ -94,9 +94,9 @@ const model = defineModel<T>({ required: true });
    just not in that scope. */
 .seg--sm {
   gap: var(--sp-2);
-  background: var(--surf-0);
-  border-radius: var(--r-control);
-  padding: var(--sp-2);
+  border: 0;
+  background: none;
+  padding: 0;
 }
 .seg--sm .seg__opt {
   display: inline-flex;
@@ -105,8 +105,15 @@ const model = defineModel<T>({ required: true });
   min-width: 24px;
   min-height: 24px;
   font-size: var(--fs-meta);
-  border-radius: var(--r-chip);
-  padding: 2px var(--sp-6);
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  padding: 0 var(--sp-8);
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.seg--sm .seg__opt:hover {
+  color: var(--live-ink);
 }
 /* A finger needs more than a pointer does. */
 @media (pointer: coarse) {
@@ -118,6 +125,6 @@ const model = defineModel<T>({ required: true });
 }
 .seg--sm .seg__opt.on {
   color: var(--ink-strong);
-  background: var(--surf-2);
+  border-bottom-color: var(--live-ink);
 }
 </style>

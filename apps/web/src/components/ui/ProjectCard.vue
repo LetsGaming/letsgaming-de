@@ -38,16 +38,16 @@ function onClick() {
 
 <template>
   <SmartLink class="prow" :class="{ pinned: project.featured }" :href="project.href" @click="onClick">
-    <span class="p-name">
-      <span v-if="preview && !broken" class="p-shot" aria-hidden="true">
-        <img :src="shot(preview)" alt="" loading="lazy" decoding="async" @error="broken = true" />
-      </span>
-      <span class="p-title">
+    <span v-if="preview && !broken" class="p-shot" aria-hidden="true">
+      <img :src="shot(preview)" alt="" loading="lazy" decoding="async" @error="broken = true" />
+    </span>
+    <span class="p-main">
+      <span class="p-head">
         <span class="p-link">{{ project.name }}</span>
         <span v-if="project.featured" class="p-pin">{{ t("featuredPinned") }}</span>
       </span>
+      <span class="p-desc">{{ project.description }}</span>
     </span>
-    <span class="p-desc">{{ project.description }}</span>
     <span class="p-lang">
       <template v-if="project.tag">
         <span class="p-dot" :style="{ background: langColor(project.tag) }" />{{ project.tag }}
@@ -61,23 +61,23 @@ function onClick() {
 .prow {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1) var(--space-4);
-  align-items: baseline;
-  padding: var(--space-3) 0;
+  gap: var(--space-2) var(--space-5);
+  align-items: center;
+  margin-inline: calc(var(--space-3) * -1);
+  padding: var(--space-4) var(--space-3);
   border-top: 1px solid var(--line-1);
+  border-radius: var(--r-2);
   color: inherit;
   text-decoration: none;
+  transition: background-color var(--dur-fast) ease;
 }
-.p-name {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
+.prow:hover,
+.prow:focus-visible {
+  background: var(--surf-1);
 }
 .p-shot {
   position: relative;
-  flex: none;
-  width: 5.5rem;
+  width: 100%;
   aspect-ratio: 2 / 1;
   overflow: hidden;
   border-radius: var(--r-2);
@@ -91,32 +91,45 @@ function onClick() {
   object-fit: cover;
   display: block;
 }
-.p-title {
+.p-main {
   display: flex;
   flex-direction: column;
+  gap: var(--space-1);
   min-width: 0;
 }
+.p-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
 .p-link {
-  font-size: var(--fs-h3);
-  font-weight: 600;
-  line-height: 1.2;
+  font-family: var(--f-d);
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: var(--fs-h2);
+  line-height: 1.05;
+  letter-spacing: -0.005em;
   color: var(--ink-strong);
   overflow-wrap: anywhere;
+  transition: color var(--dur-fast) ease;
 }
 .prow:hover .p-link,
 .prow:focus-visible .p-link {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  color: var(--live-ink);
 }
 .p-pin {
   font-size: var(--fs-meta);
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--live-ink);
 }
 /* Repo descriptions are synced, up to 350 chars: clamp so one long text cannot
    stretch its row. */
 .p-desc {
-  color: var(--muted);
-  font-size: var(--fs-small);
+  max-width: 62ch;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -137,26 +150,34 @@ function onClick() {
 }
 .p-dot {
   flex: none;
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
   border-radius: var(--r-round);
 }
 .p-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-3);
-  font-family: var(--f-b);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-meta);
   color: var(--muted);
 }
 
+/* Pinned projects lead: bigger title, a cover when there is one. */
+.pinned {
+  padding-block: var(--space-5);
+}
+.pinned .p-link {
+  font-size: var(--fs-section);
+}
+
 @container (min-width: 720px) {
   .prow {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 8rem 10rem;
-    column-gap: var(--space-5);
-    padding: var(--space-4) 0;
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr) 9rem 11rem;
+    column-gap: var(--space-6);
+  }
+  .prow:has(.p-shot) {
+    grid-template-columns: 11rem minmax(0, 1fr) 9rem 11rem;
   }
   .p-meta {
     justify-content: flex-end;

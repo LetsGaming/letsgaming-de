@@ -224,3 +224,26 @@ useSeo({
   </div>
 </main>
 </template>
+
+<style scoped>
+/* Layout and type only; the legal text above is untouched. */
+.prose h1 {
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: var(--fs-section);
+  line-height: 1;
+  overflow-wrap: break-word;
+}
+.prose h2 {
+  font-stretch: 75%;
+  font-weight: 700;
+  margin-top: var(--space-7);
+}
+.prose a {
+  color: var(--live-ink);
+  transition: color var(--dur-fast) ease;
+}
+.prose a:hover {
+  color: var(--ink-strong);
+}
+</style>

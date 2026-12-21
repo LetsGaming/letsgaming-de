@@ -11,11 +11,15 @@
  */
 import { langColor, langName } from "../../lib/icons";
 
-defineProps<{ languages: { name: string; pct: number }[] }>();
+defineProps<{
+  languages: { name: string; pct: number }[];
+  /** Draw on the page's colour field: text and track use the on-field tokens. */
+  onField?: boolean;
+}>();
 </script>
 
 <template>
-  <div class="lang">
+  <div class="lang" :class="{ 'on-field': onField }">
     <div v-for="l in languages" :key="l.name" class="row">
       <span class="nm">{{ langName(l.name) }}</span>
       <div class="bar"><b :style="{ width: l.pct + '%', background: langColor(l.name) }" /></div>
@@ -56,6 +60,15 @@ defineProps<{ languages: { name: string; pct: number }[] }>();
   display: block;
   height: 100%;
   border-radius: var(--r-1);
+}
+.on-field .nm {
+  color: var(--on-field);
+}
+.on-field .pc {
+  color: var(--on-field-soft);
+}
+.on-field .bar {
+  background: color-mix(in srgb, var(--on-field) 22%, transparent);
 }
 .pc {
   font-family: var(--f-m);

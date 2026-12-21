@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import BaseForm from "./BaseForm.vue";
+import FormField from "./FormField.vue";
 import { useSubmit } from "../../composables/useSubmit";
 import { FIELD_LIMITS } from "@lg/core";
 import { useT } from "~/composables/useT";
@@ -24,7 +25,7 @@ const { state, error, submit } = useSubmit({
   // "never": SSR resolved the capability at render time, and a deployment can lose
   // its relay between that render and a submit minutes later.
   message: (status) =>
-    status === 503 ? t("contactUnconfigured") : status === 429 ? t("contactTooMany") : undefined,
+    status === 503 ? t("contactUnconfigured") : status === 429 ? t("contactTooMany") : t("formFailed"),
 });
 </script>
 
@@ -38,18 +39,23 @@ const { state, error, submit } = useSubmit({
   >
     <template #success>{{ t("contactSent") }}</template>
     <div class="grid">
-      <label>{{ t("contactFormName") }}<input v-model="name" required :maxlength="FIELD_LIMITS.contactName" autocomplete="name" /></label>
-      <label>{{ t("contactFormEmail") }}<input v-model="email" type="email" required :maxlength="FIELD_LIMITS.contactEmail" autocomplete="email" /></label>
+      <FormField v-model="name" :label='t("contactFormName")' :max="FIELD_LIMITS.contactName" autocomplete="name" />
+      <FormField v-model="email" :label='t("contactFormEmail")' type="email" :max="FIELD_LIMITS.contactEmail" autocomplete="email" />
     </div>
-    <label>{{ t("contactFormMessage") }}<textarea v-model="message" required :maxlength="FIELD_LIMITS.contactMessage" rows="4" /></label>
+    <FormField v-model="message" :label='t("contactFormMessage")' multiline :rows="5" :max="FIELD_LIMITS.contactMessage" />
     <input v-model="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
   </BaseForm>
 </template>
 
 <style scoped>
-/* Only the contact-specific layout remains; shared styles live in BaseForm. */
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-12); }
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-5);
+}
 @media (max-width: 560px) {
-  .grid { grid-template-columns: 1fr; }
+  .grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

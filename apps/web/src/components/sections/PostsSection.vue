@@ -34,12 +34,14 @@ defineProps<{
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: var(--sp-20);
+  max-width: var(--w-read);
 }
 .post {
-  padding-bottom: var(--sp-20);
+  padding: var(--space-5) 0;
   border-bottom: 1px solid var(--line-1);
+}
+.post:first-child {
+  padding-top: 0;
 }
 .post:last-child {
   border-bottom: 0;
@@ -47,16 +49,20 @@ defineProps<{
 }
 .post-t {
   font-family: var(--f-d);
-  font-size: var(--fs-h3);
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: var(--fs-section);
+  line-height: 1.05;
   color: var(--ink-strong);
   text-decoration: none;
+  transition: color var(--dur-fast) ease;
 }
 .post-t:hover {
-  text-decoration: underline;
+  color: var(--live-ink);
 }
 .post-x {
-  color: var(--muted);
-  margin: var(--sp-4) 0 var(--sp-6);
+  color: var(--ink);
+  margin: var(--space-2) 0 var(--space-3);
 }
 .post-m {
   font-size: var(--fs-meta);
@@ -67,6 +73,11 @@ defineProps<{
   gap: var(--space-1) var(--space-3);
 }
 .post-m time {
-  font-family: var(--f-m);
+  font-variant-numeric: tabular-nums;
+}
+.post-tag {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-1);
 }
 </style>

@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { provide, ref } from "vue";
 import type { SubmitState } from "../../composables/useSubmit";
+import { useT } from "~/composables/useT";
 
 defineProps<{
   state: SubmitState;
@@ -8,17 +10,43 @@ defineProps<{
   submitLabel: string;
   sendingLabel: string;
 }>();
-defineEmits<{ submit: [] }>();
+const emit = defineEmits<{ submit: [] }>();
+
+const { t } = useT();
+const formEl = ref<HTMLFormElement | null>(null);
+const attempted = ref(false);
+const blocked = ref(false);
+provide("formAttempted", attempted);
+
+function onSubmit() {
+  attempted.value = true;
+  const form = formEl.value;
+  if (form && !form.checkValidity()) {
+    blocked.value = true;
+    form.querySelector<HTMLElement>(":invalid")?.focus();
+    return;
+  }
+  blocked.value = false;
+  emit("submit");
+}
+
+// Once every field is valid again, the summary line has done its job.
+function onInput() {
+  if (blocked.value && formEl.value?.checkValidity()) blocked.value = false;
+}
 </script>
 
 <template>
-  <form class="form" @submit.prevent="$emit('submit')">
-    <div v-if="state === 'sent'" class="ok" role="status" aria-live="polite"><slot name="success" /></div>
-    <template v-else>
+  <form ref="formEl" class="form" novalidate :aria-busy="state === 'sending'" @submit.prevent="onSubmit" @input="onInput">
+    <div class="live" role="status">
+      <div v-if="state === 'sent'" class="ok"><slot name="success" /></div>
+    </div>
+    <template v-if="state !== 'sent'">
       <!-- fields + honeypot supplied by the specific form -->
       <slot />
+      <p v-if="blocked" class="err" role="alert">{{ t("formCheckFields") }}</p>
+      <p v-else-if="state === 'error'" class="err" role="alert">{{ error }}</p>
       <div class="foot">
-        <span v-if="state === 'error'" class="err" role="alert">{{ error }}</span>
         <button class="btn btn-primary" type="submit" :disabled="state === 'sending'">
           {{ state === "sending" ? sendingLabel : submitLabel }}
         </button>
@@ -28,24 +56,58 @@ defineEmits<{ submit: [] }>();
 </template>
 
 <style scoped>
-/* Shared form styling. Fields come in through the default slot, so the field
-   rules use :slotted() to reach the parent-rendered label/input/textarea. */
-.form { display: flex; flex-direction: column; gap: var(--sp-12); max-width: var(--module-content-width); }
-:slotted(label) { display: flex; flex-direction: column; gap: 5px; font-family: var(--f-b); font-size: var(--fs-meta); color: var(--muted); }
-:slotted(input), :slotted(textarea) { font-family: var(--f-b); font-size: var(--fs-body); color: var(--ink); background: var(--surf-1); border: 1px solid var(--line-control); border-radius: var(--r-2); padding: 11px 13px; width: 100%; }
-/* Pointer focus gets the border shift only; keyboard focus keeps the site's ring.
- *
- * This was `input:focus { outline: none }`, which out-specifies the global
- * `:focus-visible` rule in app.css, so the two inputs a visitor actually types
- * into were the only focusable things on the site with no ring, and the fallback
- * was a 1px border going from rgba(255,255,255,.07) to --ink. Perceptible, but a
- * border-colour-only indicator is the exact pattern WCAG 2.4.11 exists to catch. */
-:slotted(input:focus), :slotted(textarea:focus) { border-color: var(--ink); }
-:slotted(input:focus:not(:focus-visible)), :slotted(textarea:focus:not(:focus-visible)) { outline: none; }
-:slotted(textarea) { resize: vertical; }
-:slotted(.hp) { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
-.foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-14); flex-wrap: wrap; }
-.err { color: var(--danger-ink); font-size: var(--fs-meta); margin-right: auto; }
-.ok { background: var(--surf-2); color: var(--ink-strong); border: 1px solid var(--line-1); border-radius: var(--r-2); padding: var(--sp-16) var(--sp-18); font-family: var(--f-b); }
-button:disabled { opacity: 0.6; cursor: default; }
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: var(--module-content-width);
+}
+:slotted(.hp) {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+/* A message the visitor must act on: its own surface and a rule, so it reads on
+   the page and on a colour field alike, and never by colour alone. */
+.err {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-body);
+  color: var(--danger-ink);
+  background: var(--surf-1);
+  border: 1px solid var(--danger-ink);
+  border-left-width: 4px;
+  border-radius: var(--r-2);
+}
+.ok {
+  padding: var(--space-5);
+  font-family: var(--f-b);
+  font-size: var(--fs-lede);
+  line-height: 1.4;
+  color: var(--ink-strong);
+  background: var(--surf-1);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-3);
+}
+.live:empty {
+  display: none;
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+@media (max-width: 560px) {
+  .foot .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}
 </style>

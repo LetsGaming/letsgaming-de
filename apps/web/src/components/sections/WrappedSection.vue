@@ -49,7 +49,7 @@ const periodLabel = computed(() => {
     <p class="wr-period">{{ periodLabel }}</p>
 
     <div class="wr-figs">
-      <StatTile size="display" :label="t('timeListening')">
+      <StatTile size="hero" :label="t('timeListening')">
         <template #value><Duration :minutes="d.totalMinutesListened" /></template>
       </StatTile>
       <StatTile size="display" :label="t('timePlayed')">

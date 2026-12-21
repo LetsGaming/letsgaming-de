@@ -282,6 +282,20 @@ export function resolveSiteView(input: ResolveInput): SiteView {
   const locale = input.locale ?? DEFAULT_LOCALE;
   const now = input.now ?? new Date();
   const L = (v: Parameters<typeof localize>[0]) => localize(v, locale);
+  // Stores seeded before German existed hold the "Lately" labels as English only.
+  // For the four labels the seed ships, the catalog supplies the missing German
+  // (matched on the English text, so a renamed id still works); an edited label
+  // or one that already has the locale is left alone.
+  const NOW_KEYS: Record<string, MessageKey> = {
+    building: "lifeNowBuilding",
+    playing: "lifeNowPlaying",
+    tinkering: "lifeNowTinkering",
+    growing: "lifeNowGrowing",
+  };
+  const nowKey = (v: Parameters<typeof localize>[0]) => {
+    const known = v[locale] === undefined ? NOW_KEYS[v.en.trim().toLowerCase()] : undefined;
+    return known ? uiText(known, locale) : L(v);
+  };
   /**
    * Chrome text, in the resolved locale. `L` localizes *content* (CMS-authored,
    * stored as `Localized`); `T` localizes the words this resolver itself emits, 
@@ -877,7 +891,7 @@ export function resolveSiteView(input: ResolveInput): SiteView {
           data: {
             heading,
             note,
-            items: content.now.map((n) => ({ id: n.id, key: L(n.key), value: L(n.value) })),
+            items: content.now.map((n) => ({ id: n.id, key: nowKey(n.key), value: L(n.value) })),
           },
         };
       case "guestbook": {
@@ -954,6 +968,7 @@ export function resolveSiteView(input: ResolveInput): SiteView {
             heading,
             note,
             totalHours: Math.round(totalMinutes / 60),
+            totalMinutes,
             recent,
             gameCount,
             ledger,
@@ -1012,6 +1027,7 @@ export function resolveSiteView(input: ResolveInput): SiteView {
             heading,
             note,
             totalHours: Math.round(totalMinutes / 60),
+            totalMinutes,
             trackCount: m?.trackCount ?? 0,
             artistCount: m?.artistCount ?? 0,
             topSongs: (m?.topSongs ?? []).map(rankView),

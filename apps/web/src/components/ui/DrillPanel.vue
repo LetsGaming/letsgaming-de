@@ -70,14 +70,26 @@ const { t } = useT();
   font: inherit;
   font-family: var(--f-b);
   font-size: var(--fs-meta);
-  color: var(--ink);
+  font-weight: 600;
+  color: var(--live-ink);
   background: none;
   border: 0;
   cursor: pointer;
   padding: 0;
+  min-height: 24px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  transition: color var(--dur-fast) var(--ease-out);
 }
 .drill__back:hover {
-  text-decoration: underline;
+  color: var(--ink-strong);
+  text-decoration-thickness: 2px;
+}
+@media (pointer: coarse) {
+  .drill__back {
+    min-height: 44px;
+  }
 }
 .drill__dim {
   color: var(--muted);

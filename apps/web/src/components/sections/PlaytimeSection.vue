@@ -232,10 +232,10 @@ const hasData = computed(() => d.value.ledger.length > 0 || games.value.length >
     <template v-else>
       <div class="pt-top">
         <div class="pt-stats">
-          <StatTile :label='t("timePlayed")'>
-            <template #value><Duration :minutes="d.totalHours * 60" /></template>
+          <StatTile size="hero" :label='t("timePlayed")'>
+            <template #value><Duration :minutes="d.totalMinutes" /></template>
           </StatTile>
-          <StatTile :value="gameCount" :label='plural("game", gameCount)' />
+          <StatTile size="small" :value="gameCount" :label='plural("game", gameCount)' />
         </div>
         <div class="pt-bar">
           <span v-if="selected" class="pt-scope">{{ day(selected) }}</span>
@@ -292,6 +292,7 @@ const hasData = computed(() => d.value.ledger.length > 0 || games.value.length >
           <ArtTile
             v-for="(g, i) in shownGames"
             :key="g.name"
+            ratio="square"
             :rank="i + 1"
             :name="g.name"
             :subtitle="g.genre"
@@ -321,7 +322,7 @@ const hasData = computed(() => d.value.ledger.length > 0 || games.value.length >
           <div class="pt-heat">
             <div class="pt-heat-days"><span v-for="dl in DAYS" :key="dl">{{ dl }}</span></div>
             <div class="pt-heat-plot">
-              <HeatGrid :cells="heatCells" :min-cell="8" :cell-height="13" :label='t("whenIPlay")' legend />
+              <HeatGrid :cells="heatCells" :min-cell="8" :cell-height="18" :label='t("whenIPlay")' legend />
               <div class="pt-heat-axis"><span>00:00</span><span>12:00</span><span>23:00</span></div>
             </div>
           </div>
@@ -339,12 +340,21 @@ const hasData = computed(() => d.value.ledger.length > 0 || games.value.length >
 .pt-top {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  margin-bottom: var(--space-4);
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+.pt-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4) var(--space-7);
+}
+.pt-stats :deep(.st--small) {
+  min-width: 7rem;
 }
 .pt-bar {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 @container (min-width: 720px) {
   .pt-top {
@@ -353,26 +363,39 @@ const hasData = computed(() => d.value.ledger.length > 0 || games.value.length >
     justify-content: space-between;
     gap: var(--space-5);
   }
-  .pt-stats {
-    flex: 1;
-    max-width: 28rem;
+  .pt-bar {
+    justify-content: flex-end;
   }
 }
 .pt-wall {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-5) var(--space-4);
+  align-items: start;
   margin: 0;
   padding: 0;
 }
-@container (min-width: 560px) {
-  .pt-wall {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.pt-wall :deep(.at-1) {
+  grid-column: 1 / -1;
+}
+.pt-wall :deep(.at-1 .at-name) {
+  font-family: var(--f-d);
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: var(--fs-h2);
+  line-height: 1.05;
+}
+.pt-wall :deep(.at-1 .at-val),
+.pt-wall :deep(.at-1 .at-by) {
+  font-size: var(--fs-body);
 }
 @container (min-width: 720px) {
   .pt-wall {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .pt-wall :deep(.at-1) {
+    grid-column: span 2;
+    grid-row: span 2;
   }
 }
 .pt-when {
@@ -388,7 +411,8 @@ const hasData = computed(() => d.value.ledger.length > 0 || games.value.length >
   list-style: none;
   font-family: var(--f-b);
   font-size: var(--fs-small);
-  color: var(--ink);
+  font-weight: 600;
+  color: var(--live-ink);
 }
 .pt-when-sum::-webkit-details-marker {
   display: none;
@@ -406,7 +430,7 @@ const hasData = computed(() => d.value.ledger.length > 0 || games.value.length >
   transform: rotate(45deg);
 }
 .pt-when-sum:hover {
-  text-decoration: underline;
+  color: var(--ink-strong);
 }
 .pt-when-body {
   padding-top: var(--space-2);
@@ -416,14 +440,9 @@ const hasData = computed(() => d.value.ledger.length > 0 || games.value.length >
   font-size: var(--fs-meta);
   color: var(--muted);
 }
-.pt-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: var(--space-4) var(--space-5);
-}
 
-/* Fixed 13px rows and a 3px gap mirror the grid's fixed-height cells
-   (:cell-height="13"), so the seven weekday labels line up with the seven rows. */
+/* Fixed 18px rows and a 3px gap mirror the grid's fixed-height cells
+   (:cell-height="18"), so the seven weekday labels line up with the seven rows. */
 .pt-heat {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -432,7 +451,7 @@ const hasData = computed(() => d.value.ledger.length > 0 || games.value.length >
 }
 .pt-heat-days {
   display: grid;
-  grid-template-rows: repeat(7, 13px);
+  grid-template-rows: repeat(7, 18px);
   gap: 3px;
   padding: var(--space-1) 0;
   font-family: var(--f-b);
