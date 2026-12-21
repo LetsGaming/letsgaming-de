@@ -99,3 +99,35 @@ useSeo({
     <article class="prose" v-html="data.html" />
   </main>
 </template>
+
+<style scoped>
+.md-wrap h1 {
+  max-width: 20ch;
+  margin-bottom: var(--space-6);
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: var(--fs-section);
+  line-height: 1;
+  overflow-wrap: break-word;
+}
+.md-wrap .prose {
+  font-size: var(--fs-lede);
+  line-height: 1.55;
+}
+.md-wrap .prose :deep(h2),
+.md-wrap .prose :deep(h3) {
+  font-family: var(--f-d);
+  font-stretch: 75%;
+  font-weight: 700;
+}
+.md-wrap .prose :deep(a) {
+  color: var(--live-ink);
+  transition: color var(--dur-fast) ease;
+}
+.md-wrap .prose :deep(a:hover) {
+  color: var(--ink-strong);
+}
+.md-wrap .prose :deep(pre) {
+  font-size: var(--fs-meta);
+}
+</style>

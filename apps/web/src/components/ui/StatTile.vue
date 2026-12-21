@@ -15,7 +15,8 @@ interface Props {
   active?: boolean;
   /** Small unit suffix after the number, e.g. "h". */
   unit?: string;
-  size?: "figure" | "display";
+  /** `hero` is the one figure a section leads with; `small` is a supporting figure beside it. */
+  size?: "figure" | "display" | "hero" | "small";
 }
 withDefaults(defineProps<Props>(), { size: "figure" });
 const emit = defineEmits<{ select: [] }>();
@@ -74,6 +75,46 @@ const emit = defineEmits<{ select: [] }>();
   font-size: var(--fs-display);
   font-stretch: 75%;
   letter-spacing: -0.01em;
+}
+.st--hero {
+  gap: var(--space-2);
+  padding-top: 0;
+  border-top: 0;
+}
+.st--hero .st-n {
+  font-size: var(--fs-figure-xl);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  color: var(--live-ink);
+}
+.st--hero .st-n :deep(small),
+.st--hero .st-n small {
+  margin-left: var(--space-1);
+  font-family: var(--f-b);
+  font-size: var(--fs-h2);
+  font-weight: 600;
+  font-stretch: 100%;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.st--hero .st-l {
+  font-size: var(--fs-body);
+  color: var(--ink);
+}
+.st--small:not(.st-tab) {
+  padding-top: 0;
+  border-top: 0;
+}
+.st--small .st-n {
+  font-size: var(--fs-h2);
+  font-stretch: 75%;
+  line-height: 1.05;
+}
+.st--small .st-n :deep(small),
+.st--small .st-n small {
+  font-size: var(--fs-small);
 }
 .st-tab[aria-pressed="true"] .st-n {
   color: var(--ink-strong);

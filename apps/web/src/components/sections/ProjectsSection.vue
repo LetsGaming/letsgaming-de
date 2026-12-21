@@ -41,4 +41,7 @@ const rows = computed(() => {
 .ptable {
   border-bottom: 1px solid var(--line-1);
 }
+.ptable :deep(.prow:first-child) {
+  border-top-color: transparent;
+}
 </style>

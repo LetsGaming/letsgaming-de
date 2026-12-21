@@ -27,65 +27,51 @@ function goHome() {
 </script>
 
 <template>
-  <main class="wrap">
-    <p class="code">{{ error.statusCode }}</p>
-    <h1>{{ heading }}</h1>
-    <p class="msg">{{ message }}</p>
-    <SmartLink href="/" as="button" class="home" @click="goHome">{{ t("errorHome") }}</SmartLink>
+  <main class="err-page">
+    <p class="code enter" style="--i: 0">{{ error.statusCode }}</p>
+    <h1 class="enter" style="--i: 1">{{ heading }}</h1>
+    <p class="msg enter" style="--i: 1">{{ message }}</p>
+    <SmartLink href="/" as="button" class="btn btn-primary home enter" style="--i: 2" @click="goHome">{{ t("errorHome") }}</SmartLink>
   </main>
 </template>
 
 <style scoped>
-.wrap {
+.err-page {
   min-height: 100dvh;
+  max-width: var(--w-page);
+  margin: 0 auto;
+  padding: var(--space-8) var(--pad-page);
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  gap: var(--sp-12);
-  padding: var(--sp-24);
-  text-align: center;
-  background: var(--surf-0);
   color: var(--ink);
 }
-/* Type sizes pinned to DESIGN.md's documented ramp (Display / Headline), no
-   invented step, and no glow: the system reserves glow for the live dot alone. */
 .code {
-  font-family: var(--f-m);
-  font-size: var(--fs-display);
-  line-height: 1;
   margin: 0;
-  color: var(--muted);
+  font-family: var(--f-d);
+  font-stretch: 68%;
+  font-weight: 800;
+  font-size: var(--fs-poster);
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--live-ink);
 }
 h1 {
-  font-family: var(--f-d);
-  font-size: var(--fs-h2);
-  font-weight: 600;
-  margin: 0;
-  color: var(--ink-strong);
+  margin: var(--space-5) 0 var(--space-4);
+  max-width: 18ch;
+  font-size: var(--fs-section);
+  line-height: 1.05;
 }
 .msg {
   max-width: 46ch;
-  margin: 0;
-  color: var(--muted);
+  margin: 0 0 var(--space-6);
+  font-size: var(--fs-lede);
+  line-height: 1.45;
+  color: var(--ink);
 }
-/* Primary button per DESIGN.md: Shelf Violet solid fill, white text, 15px
-   radius, 12px/20px padding, translateY(2px) on press. */
 .home {
-  margin-top: var(--sp-12);
-  padding: var(--sp-12) var(--sp-20);
-  border-radius: var(--r-2);
-  border: none;
-  background: var(--live-solid);
-  color: #fff;
-  font-family: var(--f-b);
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: none;
-  display: inline-block;
-  transition: transform 120ms ease;
-}
-.home:active {
-  transform: translateY(2px);
+  margin-bottom: 0;
 }
 </style>

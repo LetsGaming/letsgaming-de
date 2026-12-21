@@ -11,6 +11,7 @@
  * is still one day at every length, so the drill-in works the same throughout.
  */
 import HeatGrid, { type HeatCell } from "./HeatGrid.vue";
+import { computed } from "vue";
 import { useT } from "~/composables/useT";
 
 interface Props {
@@ -23,7 +24,9 @@ interface Props {
   /** Fixed cell height in px, so a short strip doesn't balloon. */
   cellHeight?: number;
 }
-withDefaults(defineProps<Props>(), { rows: 1, cellHeight: 30 });
+const props = withDefaults(defineProps<Props>(), { rows: 1, cellHeight: 30 });
+// A single row has the room to be a band; a wrapped year keeps its short cells.
+const height = computed(() => (props.rows === 1 ? Math.round(props.cellHeight * 1.6) : props.cellHeight));
 const emit = defineEmits<{ select: [index: number] }>();
 
 // The captions were `captionLeft`/`captionRight` props with English defaults that
@@ -39,7 +42,7 @@ const { t } = useT();
       :cells="cells"
       :rows="rows"
       :min-cell="24"
-      :cell-height="cellHeight"
+      :cell-height="height"
       legend
       selectable
       :selected-index="selectedIndex"

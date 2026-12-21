@@ -209,6 +209,16 @@ const EN = {
   presenceSrcGame: "Playing",
   presenceSrcWatching: "Watching",
   presenceSrcStreaming: "Streaming",
+  lifePresenceLabel: "Live status",
+  lifeStateChecking: "Checking",
+  lifeCheckingLine: "Asking Discord.",
+  lifeOfflineLine: "Not on Discord right now. What I played and listened to lately is below.",
+  lifeOnlineIdleLine: "Online, nothing playing.",
+  lifeUnreachableLine: "I cannot see my status right now. The lists below do not depend on it.",
+  lifeNowBuilding: "building",
+  lifeNowPlaying: "playing",
+  lifeNowTinkering: "tinkering",
+  lifeNowGrowing: "growing",
 
   // Heat strip
   minutesPerDay: "minutes per day",
@@ -281,11 +291,23 @@ const EN = {
   guestbookFormMessage: "Message",
   guestbookSend: "Sign the guestbook",
   guestbookSending: "Signing…",
-  guestbookSent: "Thanks for signing! Your note will appear here once I've had a chance to approve it.",
+  guestbookSent: "Thanks for signing. Your note appears here once I have approved it.",
   guestbookTooMany: "That's a few too many just now. Please try again a little later.",
+  guestbookInvite: "Leave a hello or a thought. I read every note before it goes up.",
+  // Shared form copy (contact and guestbook forms), About contact lead.
+  formCount: "{n} / {max}",
+  formLimitSr: "Up to {max} characters",
+  formErrRequired: "Please fill this in.",
+  formErrEmail: "That does not look like an email address.",
+  formCheckFields: "Please check the marked fields.",
+  formFailed: "That did not go through. Please try again.",
+  formNetwork: "Could not reach the server. Please try again.",
+  aboutContactLead: "A question, an idea or just a hello. I read everything myself.",
 
   // Coding
   codingScope: "{range}, {hours}h tracked",
+  codingHoursUnit: "h",
+  codingTracked: "of coding time tracked, {range}",
 } as const;
 
 /** The key set every locale must provide, derived from English. */
@@ -438,6 +460,16 @@ const DE: Messages = {
   presenceSrcGame: "Spielt",
   presenceSrcWatching: "Schaut",
   presenceSrcStreaming: "Streamt",
+  lifePresenceLabel: "Live-Status",
+  lifeStateChecking: "Ich schaue nach",
+  lifeCheckingLine: "Ich frage Discord.",
+  lifeOfflineLine: "Gerade nicht auf Discord. Was ich zuletzt gespielt und gehört habe, steht weiter unten.",
+  lifeOnlineIdleLine: "Online, spiele und höre gerade nichts.",
+  lifeUnreachableLine: "Mein Status ist gerade nicht abrufbar. Die Listen darunter hängen nicht davon ab.",
+  lifeNowBuilding: "baue",
+  lifeNowPlaying: "spiele",
+  lifeNowTinkering: "bastle",
+  lifeNowGrowing: "ziehe",
 
   minutesPerDay: "Minuten pro Tag",
   clickDayToDrill: "Tag anklicken für Details",
@@ -494,10 +526,21 @@ const DE: Messages = {
   guestbookFormMessage: "Nachricht",
   guestbookSend: "Ins Gästebuch eintragen",
   guestbookSending: "Wird eingetragen…",
-  guestbookSent: "Danke fürs Eintragen! Dein Eintrag erscheint hier, sobald ich ihn freigegeben habe.",
+  guestbookSent: "Danke fürs Eintragen. Dein Eintrag erscheint hier, sobald ich ihn freigegeben habe.",
   guestbookTooMany: "Gerade ein bisschen viele. Bitte versuch es etwas später noch einmal.",
+  guestbookInvite: "Hinterlass einen Gruß oder einen Gedanken. Ich lese jeden Eintrag, bevor er erscheint.",
+  formCount: "{n} / {max}",
+  formLimitSr: "Höchstens {max} Zeichen",
+  formErrRequired: "Bitte füll das aus.",
+  formErrEmail: "Das sieht nicht nach einer E-Mail-Adresse aus.",
+  formCheckFields: "Bitte prüf die markierten Felder.",
+  formFailed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+  formNetwork: "Der Server ist nicht erreichbar. Bitte versuch es noch einmal.",
+  aboutContactLead: "Eine Frage, eine Idee oder einfach Hallo. Ich lese alles selbst.",
 
   codingScope: "{range}, {hours} Std. erfasst",
+  codingHoursUnit: "Std.",
+  codingTracked: "Coding-Zeit erfasst, {range}",
 };
 
 /**

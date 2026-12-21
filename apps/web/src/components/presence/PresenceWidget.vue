@@ -27,6 +27,13 @@ const { view, loaded, unreachable } = usePresence(() => props.enabled);
 const { t } = useT();
 
 const status = computed(() => view.value?.status ?? "offline");
+const stateWord = computed(() =>
+  !loaded.value
+    ? t("lifeStateChecking")
+    : unreachable.value
+      ? t("presenceUnreachable")
+      : t(STATUS_LABEL[status.value] ?? "presenceOffline"),
+);
 // Keys, not English. This widget was the last untranslated public surface: a
 // dozen strings, several of them the only thing shown while the relay is down.
 const STATUS_LABEL: Record<string, MessageKey> = {
@@ -83,157 +90,112 @@ const initials = computed(() => {
   return (props.name || h).slice(0, 2).toUpperCase();
 });
 
-// Reachable, loaded, and nothing playing, a real "quiet right now" state, shown
-// as a gentle line rather than a bare header. Distinct from `unreachable`.
+// Reachable, loaded, and nothing playing: a real "quiet right now" state. Distinct
+// from `unreachable`, which says the relay could not be asked at all.
 const idle = computed(
   () => loaded.value && !unreachable.value && !activities.value?.length,
 );
+const quietLine = computed(() =>
+  !loaded.value
+    ? t("lifeCheckingLine")
+    : unreachable.value
+      ? t("lifeUnreachableLine")
+      : status.value === "offline"
+        ? t("lifeOfflineLine")
+        : t("lifeOnlineIdleLine"),
+);
+const handleLabel = computed(() => (props.handle.startsWith("@") ? props.handle : `@${props.handle}`));
+const monogram = (title: string) => title.replace(/[^\p{L}\p{N}]/gu, "").charAt(0).toUpperCase();
 </script>
 
-
 <template>
-  <!-- Every class is pw-namespaced so the site's global .tile/.stat/.grid/.meta
-       rules can't leak into the widget. Rendered whenever presence is enabled in
-       the CMS; the server decides what (if anything) is actually shown. -->
-  <div v-if="enabled" class="pw" :class="{ 'pw-compact': idle && status === 'offline' }">
-    <!-- Discord profile, already filtered by the server -->
-    <div class="pw-unit">
-      <div class="pw-who">
-        <div class="pw-avatar">
-          <img v-if="discordAvatarSrc" :src="discordAvatarSrc" alt="" class="pw-av" loading="lazy" />
-          <AssetPicture v-else-if="avatar" :view="avatar" class="pw-av" />
-          <span v-else>{{ initials }}</span>
-          <span class="pw-pip" :class="'pw-s-' + status" />
-        </div>
-        <div class="pw-idcol">
-          <div class="pw-name">
-            {{ name }}<span class="pw-handle">{{ handle }}</span>
-          </div>
-          <div class="pw-stat">
-            <span v-if="unreachable" class="pw-lbl">{{ t("presenceUnreachable") }}</span>
-            <span v-else class="pw-lbl">{{ t(STATUS_LABEL[status] ?? "presenceOffline") }}</span>
-            <span v-if="!loaded" class="pw-muted">{{ t("presenceLoading") }}</span>
-            <span v-else-if="unreachable" class="pw-muted">{{ t("presenceUnknown") }}</span>
-          </div>
-          <!--
-            Both quotation marks, and both from the same span class.
-
-            The closing one was simply missing, so a Discord status rendered as
-            an open quote that never resolved. The text is clamped to two lines,
-            which means a long status ends in an ellipsis and the closer is the
-            only thing telling a reader the quote was cut rather than broken.
-          -->
-          <div v-if="customStatus" class="pw-cstat">
-            <span class="pw-q">“</span>{{ customStatus }}<span class="pw-q pw-q-close">”</span>
-          </div>
-        </div>
+  <!-- Every class is pw-namespaced so the site's global rules can't leak in. Rendered
+       whenever presence is enabled in the CMS; the server decides what (if anything)
+       is actually shown. The panel is the dark screen in both themes. -->
+  <aside v-if="enabled" class="pw" :class="{ 'is-on': !!activities?.length }" :aria-label="t('lifePresenceLabel')">
+    <header class="pw-head">
+      <div class="pw-avatar">
+        <img v-if="discordAvatarSrc" :src="discordAvatarSrc" alt="" class="pw-av" loading="lazy" />
+        <AssetPicture v-else-if="avatar" :view="avatar" class="pw-av" />
+        <span v-else>{{ initials }}</span>
+        <span class="pw-pip" :class="'pw-s-' + status" />
       </div>
-
-      <!-- current activity: themed motion, no fake progress bar -->
-      <div v-if="activities?.length" class="pw-act">
-        <template v-for="activity in activities" :key="activity.title">
-          <div class="pw-actitem">
-            <img
-              v-if="activity.art"
-              :src="activity.art"
-              alt=""
-              class="pw-art"
-              loading="lazy"
-            />
-            <span v-else class="pw-art pw-art-ph" />
-            <div class="pw-abody">
-              <span class="pw-src" :style="{ color: activity.color }">
-                {{ activity.src }}
-                <span class="pw-anim" :class="'pw-' + activity.motif">
-                  <template v-if="activity.motif === 'music'"
-                    ><i /><i /><i /><i /><i
-                  /></template>
-                  <template v-else-if="activity.motif === 'game'"
-                    ><i /><i /><i /><i
-                  /></template>
-                  <template v-else-if="activity.motif === 'watch'"
-                    ><i
-                  /></template>
-                  <template v-else-if="activity.motif === 'stream'"
-                    ><b /><i /><i
-                  /></template>
-                </span>
-              </span>
-              <div class="pw-atitle">{{ activity.title }}</div>
-              <div v-if="activity.sub" class="pw-asub">{{ activity.sub }}</div>
-            </div>
-          </div>
-        </template>
+      <div class="pw-idcol">
+        <p class="pw-state" aria-live="polite">
+          <span class="pw-dot" />{{ stateWord }}
+        </p>
+        <p class="pw-name">
+          {{ name }}<span class="pw-handle">{{ handleLabel }}</span>
+        </p>
+        <!--
+          Both quotation marks, and both from the same span class. The text is
+          clamped to two lines, so the closer is the only thing telling a reader
+          the quote was cut rather than broken.
+        -->
+        <p v-if="customStatus" class="pw-cstat">
+          <span class="pw-q">“</span>{{ customStatus }}<span class="pw-q pw-q-close">”</span>
+        </p>
       </div>
-      <div v-else-if="idle" class="pw-act pw-off">
-        {{ t(status === "offline" ? "presenceOfflineIdle" : "presenceNoActivity") }}
-      </div>
-    </div>
-  </div>
+    </header>
 
-  <!-- Enabled but nothing has loaded yet is handled above (the profile shows
-       "loading…"); this branch is only the deliberate "owner hid every live
-       category" case. No mention of any server config: that's not the visitor's
-       concern, and never leaking it is the whole point of the split. -->
-  <p v-else class="pw-muted pw-np">{{ t("presenceNothing") }}</p>
+    <ul v-if="activities?.length" class="pw-acts">
+      <li
+        v-for="activity in activities"
+        :key="activity.title"
+        class="pw-act"
+        :style="{ '--brand': activity.color || 'var(--screen-live)' }"
+      >
+        <span class="pw-art">
+          <img v-if="activity.art" :src="activity.art" alt="" loading="lazy" />
+          <span v-else class="pw-mono">{{ monogram(activity.title) }}</span>
+        </span>
+        <span class="pw-abody">
+          <span class="pw-src">
+            {{ activity.src }}
+            <span class="pw-anim" :class="'pw-' + activity.motif">
+              <template v-if="activity.motif === 'music'"><i /><i /><i /><i /><i /></template>
+              <template v-else-if="activity.motif === 'game'"><i /><i /><i /><i /></template>
+              <template v-else-if="activity.motif === 'watch'"><i /></template>
+              <template v-else-if="activity.motif === 'stream'"><b /><i /><i /></template>
+            </span>
+          </span>
+          <span class="pw-atitle">{{ activity.title }}</span>
+          <span v-if="activity.sub" class="pw-asub">{{ activity.sub }}</span>
+        </span>
+      </li>
+    </ul>
+    <p v-else class="pw-quiet">{{ quietLine }}</p>
+  </aside>
+
+  <!-- The deliberate "owner hid every live category" case. No mention of any server
+       config: that is not the visitor's concern. -->
+  <p v-else class="pw-np">{{ t("presenceNothing") }}</p>
 </template>
 
 <style scoped>
 .pw {
-  background: var(--surf-3);
-  border: 1px solid var(--line-1);
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  color: var(--screen-ink);
+  background: var(--light-falloff), var(--screen);
+  border: 1px solid var(--screen-line);
   border-radius: var(--r-3);
-  padding: var(--space-4);
-  color: var(--ink);
 }
-
-.pw-unit {
+@container (min-width: 720px) {
+  .pw {
+    padding: var(--space-6);
+  }
+}
+.pw-head {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
   min-width: 0;
 }
-.pw-compact {
-  padding: var(--space-3) var(--space-4);
-}
-.pw-compact .pw-unit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-4);
-}
-.pw-compact .pw-avatar {
-  width: 32px;
-  height: 32px;
-  font-size: var(--fs-small);
-}
-.pw-compact .pw-pip {
-  width: 12px;
-  height: 12px;
-  border-width: 2px;
-}
-.pw-compact .pw-idcol {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-3);
-}
-.pw-compact .pw-stat {
-  margin-top: 0;
-}
-.pw-compact .pw-act {
-  flex: 1 1 14rem;
-  margin: 0;
-  padding: 0;
-  border-top: 0;
-  font-size: var(--fs-small);
-}
-.pw-who {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-}
 .pw-avatar {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   border-radius: var(--r-round);
   flex: none;
   position: relative;
@@ -241,10 +203,10 @@ const idle = computed(
   place-items: center;
   font-family: var(--f-d);
   font-weight: 700;
-  font-size: var(--fs-body);
-  color: var(--ink-strong);
-  background: var(--surf-2);
-  border: 1px solid var(--line-2);
+  font-size: var(--fs-h3);
+  color: var(--screen-ink);
+  background: var(--screen-2);
+  border: 1px solid var(--screen-line);
 }
 .pw-av {
   position: absolute;
@@ -273,26 +235,16 @@ const idle = computed(
   width: 16px;
   height: 16px;
   border-radius: var(--r-round);
-  border: 3px solid var(--surf-3);
+  border: 3px solid var(--screen);
   display: grid;
   place-items: center;
-  background: var(--muted);
+  background: var(--screen-control);
 }
 .pw-pip.pw-s-online {
   background: var(--discord-online);
 }
-.pw-pip.pw-s-online::after {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  border-radius: var(--r-round);
-  border: 2px solid var(--discord-online);
-  opacity: 0.5;
-  animation: pw-ping 2.6s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
-}
 .pw-pip.pw-s-idle {
   background: var(--discord-idle);
-  animation: pw-breathe 2.6s ease-in-out infinite;
 }
 .pw-pip.pw-s-dnd {
   background: var(--discord-dnd);
@@ -302,127 +254,166 @@ const idle = computed(
   width: 56%;
   height: 2.5px;
   border-radius: var(--r-1);
-  background: var(--surf-3);
+  background: var(--screen);
 }
 .pw-pip.pw-s-offline {
   background: transparent;
-  border-color: var(--surf-3);
-  box-shadow: inset 0 0 0 2px var(--ink);
+  box-shadow: inset 0 0 0 2px var(--screen-control);
 }
-
 .pw-idcol {
   min-width: 0;
   flex: 1;
+  display: grid;
+  gap: var(--space-1);
+}
+.pw-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-family: var(--f-d);
+  font-stretch: 75%;
+  font-weight: 800;
+  font-size: var(--fs-h2);
+  line-height: 1;
+  color: var(--screen-ink);
+}
+.is-on .pw-state {
+  color: var(--screen-live-ink);
+}
+.pw-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-round);
+  border: 2px solid var(--screen-control);
+}
+.is-on .pw-dot {
+  border-color: var(--screen-lit);
+  background: var(--screen-lit);
+  box-shadow: var(--glow-lit);
+  animation: pulse var(--dur-pulse) ease-in-out infinite;
 }
 .pw-name {
-  font-family: var(--f-d);
-  font-weight: 600;
-  font-size: var(--fs-body);
-  color: var(--ink-strong);
-  line-height: 1.15;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--screen-muted);
 }
 .pw-handle {
-  font-family: var(--f-b);
-  font-size: var(--fs-meta);
-  font-weight: 400;
-  color: var(--ink);
   margin-left: var(--space-2);
 }
-.pw-stat {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  font-size: var(--fs-meta);
-  color: var(--ink);
-  margin-top: var(--space-1);
-}
-.pw-lbl {
-  font-weight: 600;
-}
 .pw-cstat {
-  font-size: var(--fs-meta);
-  color: var(--ink);
+  margin: 0;
+  font-size: var(--fs-small);
   line-height: 1.35;
-  margin-top: var(--space-1);
+  color: var(--screen-ink);
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 .pw-q {
   font-family: var(--f-d);
-  color: var(--ink);
   margin-right: 1px;
 }
 .pw-q-close {
   margin-right: 0;
   margin-left: 1px;
 }
-
-.pw-act {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line-2);
+.pw-quiet {
+  margin: 0;
+  max-width: 44ch;
+  font-size: var(--fs-body);
+  line-height: 1.4;
+  color: var(--screen-muted);
 }
-.pw-actitem {
-  display: flex;
-  gap: var(--space-3);
+
+.pw-acts {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-5) 0 0;
+  list-style: none;
+  border-top: 1px solid var(--screen-line);
+}
+.pw-act {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--space-4);
   align-items: center;
   min-width: 0;
 }
+.pw-act:first-child {
+  grid-template-columns: 104px minmax(0, 1fr);
+}
 .pw-art {
-  width: 48px;
-  height: 48px;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
   border-radius: var(--r-2);
-  flex: none;
+  background: var(--screen-2);
+}
+.pw-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
 }
-.pw-art-ph {
-  background: var(--surf-2);
-  border: 1px solid var(--line-2);
+.pw-mono {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-family: var(--f-d);
+  font-weight: 700;
+  font-size: var(--fs-h2);
+  color: var(--screen-muted);
 }
 .pw-abody {
+  display: grid;
+  gap: var(--space-1);
   min-width: 0;
-  flex: 1;
 }
 .pw-src {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-family: var(--f-b);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-}
-.pw-atitle {
   font-size: var(--fs-small);
   font-weight: 600;
-  color: var(--ink-strong);
-  margin-top: var(--space-1);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: var(--screen-live-ink);
 }
-.pw-asub {
-  font-size: var(--fs-meta);
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pw-off {
-  color: var(--ink);
-  font-size: var(--fs-meta);
-}
-
-/* themed motion, inherits currentColor from .pw-src */
 .pw-anim {
   flex: none;
-  color: inherit;
+  color: var(--brand);
 }
+.pw-atitle {
+  font-family: var(--f-d);
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: var(--fs-h2);
+  line-height: 1.05;
+  color: var(--screen-ink);
+  overflow-wrap: anywhere;
+}
+.pw-act:first-child .pw-atitle {
+  font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+}
+.pw-asub {
+  font-size: var(--fs-small);
+  color: var(--screen-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The compact offline state: identity on the left, the sentence beside it. */
+@container (min-width: 720px) {
+  .pw:not(.is-on) {
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-7);
+  }
+}
+
+/* themed motion, drawn in the activity's brand colour (currentColor) */
 .pw-music {
   display: inline-flex;
   align-items: flex-end;
@@ -577,42 +568,16 @@ const idle = computed(
     opacity: 0;
   }
 }
-@keyframes pw-ping {
-  0% {
-    transform: scale(0.7);
-    opacity: 0.55;
-  }
-  70%,
-  100% {
-    transform: scale(1.75);
-    opacity: 0;
-  }
-}
-@keyframes pw-breathe {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 1;
-  }
-}
 
-.pw-muted {
-  color: var(--muted);
-}
-.pw .pw-muted {
-  color: var(--ink);
-}
 .pw-np {
   font-size: var(--fs-meta);
+  color: var(--muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pw-anim i,
   .pw-anim b,
-  .pw-pip::after,
-  .pw-pip {
+  .pw-dot {
     animation: none !important;
   }
 }

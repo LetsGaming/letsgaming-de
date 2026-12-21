@@ -71,3 +71,27 @@ useSeo({
     </div>
   </DocsShell>
 </template>
+
+<style scoped>
+.doc-body :deep(h1) {
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: var(--fs-section);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  overflow-wrap: break-word;
+}
+.doc-body :deep(h2) {
+  font-stretch: 75%;
+  font-weight: 700;
+}
+.doc-body :deep(a) {
+  color: var(--live-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  transition: color var(--dur-fast) ease;
+}
+.doc-body :deep(a:hover) {
+  color: var(--ink-strong);
+}
+</style>

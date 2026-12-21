@@ -2,6 +2,7 @@ import { ref } from "vue";
 import type { ClickAction } from "@lg/core";
 import { apiUrl } from "../lib/api";
 import { trackClick } from "../lib/track";
+import { useT } from "./useT";
 
 export type SubmitState = "idle" | "sending" | "sent" | "error";
 
@@ -27,6 +28,7 @@ export interface UseSubmitOptions<T> {
  * track success. The form component owns only its fields and copy.
  */
 export function useSubmit<T>(opts: UseSubmitOptions<T>) {
+  const { t } = useT();
   const state = ref<SubmitState>("idle");
   const error = ref("");
 
@@ -51,7 +53,7 @@ export function useSubmit<T>(opts: UseSubmitOptions<T>) {
         opts.message?.(res.status, body) ?? body.error ?? `Something went wrong (${res.status}).`;
       state.value = "error";
     } catch {
-      error.value = "Couldn't reach the server. Please try again.";
+      error.value = t("formNetwork");
       state.value = "error";
     }
   }

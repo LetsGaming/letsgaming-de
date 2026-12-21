@@ -45,12 +45,17 @@ const emit = defineEmits<{ toggle: [] }>();
   font: inherit;
   font-family: var(--f-b);
   font-size: var(--fs-small);
-  color: var(--ink);
+  font-weight: 600;
+  color: var(--live-ink);
   background: none;
   border: 0;
   cursor: pointer;
   padding: var(--sp-2) 0;
   min-height: 24px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  transition: color var(--dur-fast) var(--ease-out);
 }
 @media (pointer: coarse) {
   .list-footer__more {
@@ -58,7 +63,8 @@ const emit = defineEmits<{ toggle: [] }>();
   }
 }
 .list-footer__more:hover {
-  text-decoration: underline;
+  color: var(--ink-strong);
+  text-decoration-thickness: 2px;
 }
 .list-footer__cap {
   font-family: var(--f-b);

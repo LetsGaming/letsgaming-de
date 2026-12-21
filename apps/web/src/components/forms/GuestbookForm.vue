@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import BaseForm from "./BaseForm.vue";
+import FormField from "./FormField.vue";
 import { useSubmit } from "../../composables/useSubmit";
 import { FIELD_LIMITS } from "@lg/core";
 import { useT } from "~/composables/useT";
@@ -18,27 +19,23 @@ const { state, error, submit } = useSubmit({
   onSuccess: () => {
     name.value = message.value = "";
   },
-  message: (status) => (status === 429 ? t("guestbookTooMany") : undefined),
+  message: (status) => (status === 429 ? t("guestbookTooMany") : t("formFailed")),
 });
 </script>
 
 <template>
   <div class="gform-wrap">
-    <BaseForm
-      :state="state"
-      :error="error"
-      :submit-label='t("guestbookSend")'
-      :sending-label='t("guestbookSending")'
-      @submit="submit"
-    >
-      <template #success>{{ t("guestbookSent") }}</template>
-      <label>{{ t("guestbookFormName") }}<input v-model="name" required :maxlength="FIELD_LIMITS.guestbookName" autocomplete="name" /></label>
-      <label>{{ t("guestbookFormMessage") }}<textarea v-model="message" required :maxlength="FIELD_LIMITS.guestbookMessage" rows="3" /></label>
-      <input v-model="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
-    </BaseForm>
+  <BaseForm
+    :state="state"
+    :error="error"
+    :submit-label='t("guestbookSend")'
+    :sending-label='t("guestbookSending")'
+    @submit="submit"
+  >
+    <template #success>{{ t("guestbookSent") }}</template>
+    <FormField v-model="name" :label='t("guestbookFormName")' :max="FIELD_LIMITS.guestbookName" autocomplete="name" />
+    <FormField v-model="message" :label='t("guestbookFormMessage")' multiline :rows="4" :max="FIELD_LIMITS.guestbookMessage" />
+    <input v-model="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+  </BaseForm>
   </div>
 </template>
-
-<style scoped>
-.gform-wrap { margin-top: var(--sp-18); }
-</style>

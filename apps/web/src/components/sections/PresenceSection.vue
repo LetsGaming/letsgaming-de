@@ -10,7 +10,7 @@ defineProps<{
 
 <template>
   <ModuleSection :id="module.id" :heading="module.data.heading" :note="module.data.note">
-    <div>
+    <div class="enter" style="--i: 1">
       <PresenceWidget
         :enabled="module.data.enabled"
         :name="module.data.name"

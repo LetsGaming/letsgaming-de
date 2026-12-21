@@ -342,8 +342,10 @@ export type ContactChannelView =
  * rather than a fortnight of breakdowns nobody asked to see.
  */
 export interface PlaytimeModuleView {
-  /** All-time hours, rounded, for the headline figure. */
+  /** All-time hours, rounded. Too coarse for a headline under a few hours; use `totalMinutes`. */
   totalHours: number;
+  /** Total played minutes over the window, unrounded. The headline figure. */
+  totalMinutes: number;
   /** Recently played, most-played first, every game Discord observed over the
    *  window. Cover art and genre (from RAWG, by name) ride along when known. This
    *  is history, which is why it belongs here and not in "Right now". */
@@ -402,8 +404,10 @@ export interface MusicRankView {
  * presence exposes neither, so the module doesn't pretend to.
  */
 export interface MusicModuleView {
-  /** Total listening hours over the window, for the headline figure. */
+  /** Total listening hours over the window, rounded. A short window rounds to 0; use `totalMinutes`. */
   totalHours: number;
+  /** Total listened minutes over the window, unrounded. The headline figure. */
+  totalMinutes: number;
   /** Distinct tracks played over the window (the "tracks played" stat). */
   trackCount: number;
   /** Distinct artists over the window (the "different artists" stat). */

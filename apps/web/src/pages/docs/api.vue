@@ -181,6 +181,18 @@ const opId = (method: string, path: string) => `op-${method.toLowerCase()}-${slu
 }
 .api :deep(h1) {
   margin: 0;
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: var(--fs-section);
+  line-height: 1;
+}
+.api :deep(a) {
+  color: var(--live-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.api :deep(a:hover) {
+  color: var(--ink-strong);
 }
 .api-head {
   padding-bottom: var(--sp-16);
@@ -241,6 +253,8 @@ const opId = (method: string, path: string) => `op-${method.toLowerCase()}-${slu
 }
 .api-group > :deep(h2) {
   font-family: var(--f-d);
+  font-stretch: 75%;
+  font-weight: 700;
   font-size: var(--fs-h2);
   color: var(--ink-strong);
   padding-bottom: var(--sp-6);
@@ -315,6 +329,7 @@ const opId = (method: string, path: string) => `op-${method.toLowerCase()}-${slu
 
 .api-block {
   margin-top: var(--sp-14);
+  overflow-x: auto;
 }
 .api-block h5 {
   font-family: var(--f-b);
@@ -336,6 +351,12 @@ const opId = (method: string, path: string) => `op-${method.toLowerCase()}-${slu
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-meta);
+}
+@media (max-width: 720px) {
+  .api-table {
+    display: block;
+    overflow-x: auto;
+  }
 }
 .api-table th {
   text-align: left;

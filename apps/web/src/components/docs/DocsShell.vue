@@ -73,3 +73,36 @@ onMounted(() => {
     <slot />
   </div>
 </template>
+
+<style scoped>
+/* The docs sit in the same page width and gutters as the rest of the site. */
+.doc-wrap {
+  max-width: var(--w-page);
+  padding: var(--space-5) var(--pad-page) var(--space-9);
+  gap: var(--space-7);
+}
+.doc-home {
+  transition: color var(--dur-fast) ease;
+}
+.doc-home:hover {
+  color: var(--live-ink);
+}
+.doc-group h4 {
+  color: var(--ink);
+}
+.doc-group a {
+  transition: color var(--dur-fast) ease;
+}
+.doc-group a:hover {
+  color: var(--live-ink);
+}
+.doc-group a.on {
+  color: var(--live-ink);
+}
+@media (max-width: 720px) {
+  .doc-wrap {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+</style>

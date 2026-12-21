@@ -30,18 +30,29 @@ defineProps<{
 }
 .nowrow {
   display: grid;
-  grid-template-columns: minmax(5.5rem, 8rem) minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: baseline;
-  padding: var(--space-2) 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  padding: var(--space-4) 0;
   border-top: 1px solid var(--line-1);
 }
+@container (min-width: 560px) {
+  .nowrow {
+    grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: baseline;
+  }
+}
 .nowrow .k {
-  font-size: var(--fs-small);
-  color: var(--muted);
+  font-family: var(--f-d);
+  font-stretch: 75%;
+  font-weight: 800;
+  font-size: var(--fs-h2);
+  line-height: 1.05;
+  color: var(--live-ink);
 }
 .nowrow .v {
-  font-size: var(--fs-body);
+  font-size: var(--fs-lede);
+  line-height: 1.35;
   color: var(--ink);
 }
 .nowrow .v :deep(b) {

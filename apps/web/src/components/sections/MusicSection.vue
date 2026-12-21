@@ -38,7 +38,7 @@ import HeatStrip from "../ui/HeatStrip.vue";
 import DrillPanel from "../ui/DrillPanel.vue";
 import ActivityRangePicker from "../ui/ActivityRangePicker.vue";
 
-const { t, plural, day } = useT();
+const { t, plural, duration, day } = useT();
 
 const props = defineProps<{ module: Extract<ResolvedModule, { kind: "music" }> }>();
 // How far back the card looks, the twin of Played's picker, with its own stored
@@ -78,7 +78,7 @@ const {
   ledger: () => d.value.ledger,
   fetchDay: (iso) => fetchMusicDay(iso, d.value.timeZone),
   emptyDay: EMPTY_DAY,
-  title: (iso, min) => `${day(iso)}: ${min} min`,
+  title: (iso, min) => `${day(iso)}: ${min ? duration(min) : t("nothingHere")}`,
   // The window the data covers, not the one being requested, see PlaytimeSection.
   days: () => d.value.windowDays,
   timeZone: () => d.value.timeZone,
@@ -139,6 +139,22 @@ const dayMinutes = computed(() => dayData.value?.minutes ?? 0);
 const dayArtistCount = computed(() => dayData.value?.artistCount ?? 0);
 
 const artSrc = (url?: string) => (url ? presenceMediaUrl({ url }) : undefined);
+
+// A listen can be shorter than the minute the ledger rounds to, so a window with
+// plays can still total zero. A zero duration never leads; the track count does.
+const leadsWithTime = computed(() => d.value.totalMinutes > 0);
+
+// The top row of the active list leads as a large cover; the rest follow as rows.
+const lead = computed(() => mainRows.value[0]);
+const restRows = computed(() => mainRows.value.slice(1));
+const leadArt = computed(() => artSrc(lead.value?.artUrl));
+const leadFailed = ref(false);
+watch(leadArt, () => {
+  leadFailed.value = false;
+});
+const leadMono = computed(
+  () => lead.value?.name.replace(/[^\p{L}\p{N}]/gu, "").charAt(0).toUpperCase() || "•",
+);
 const hasData = computed(() => d.value.ledger.length > 0 || d.value.topSongs.length > 0);
 </script>
 
@@ -150,30 +166,43 @@ const hasData = computed(() => d.value.ledger.length > 0 || d.value.topSongs.len
 
     <template v-else>
       <div class="mu-top">
-      <div class="mu-bar">
-        <span v-if="selected" class="mu-scope">{{ day(selected) }}</span>
-        <ActivityRangePicker v-else v-model="range" :window-days="d.windowDays" />
-      </div>
-
-      <div class="mu-stats">
-        <StatTile :label='t("timeListening")'>
-          <template #value><Duration :minutes="d.totalHours * 60" /></template>
-        </StatTile>
-        <StatTile
-          :value="d.trackCount"
-          :label='t("tracksPlayed")'
-          interactive
-          :active="list === 'songs'"
-          @select="showList('songs')"
-        />
-        <StatTile
-          :value="d.artistCount"
-          :label='t("differentArtists")'
-          interactive
-          :active="list === 'artists'"
-          @select="showList('artists')"
-        />
-      </div>
+        <div class="mu-stats">
+          <StatTile v-if="leadsWithTime" size="hero" :label='t("timeListening")'>
+            <template #value><Duration :minutes="d.totalMinutes" /></template>
+          </StatTile>
+          <StatTile
+            v-else
+            size="hero"
+            :value="d.trackCount"
+            :label='t("tracksPlayed")'
+            interactive
+            :active="list === 'songs'"
+            @select="showList('songs')"
+          />
+          <div class="mu-tabs">
+            <StatTile
+              v-if="leadsWithTime"
+              size="small"
+              :value="d.trackCount"
+              :label='t("tracksPlayed")'
+              interactive
+              :active="list === 'songs'"
+              @select="showList('songs')"
+            />
+            <StatTile
+              size="small"
+              :value="d.artistCount"
+              :label='t("differentArtists")'
+              interactive
+              :active="list === 'artists'"
+              @select="showList('artists')"
+            />
+          </div>
+        </div>
+        <div class="mu-bar">
+          <span v-if="selected" class="mu-scope">{{ day(selected) }}</span>
+          <ActivityRangePicker v-else v-model="range" :window-days="d.windowDays" />
+        </div>
       </div>
 
       <HeatStrip
@@ -223,24 +252,36 @@ const hasData = computed(() => d.value.ledger.length > 0 || d.value.topSongs.len
           />
         </template>
 
-        <RankedRow
-          v-for="(r, i) in mainRows"
-          :key="`${r.name}-${i}`"
-          :rank="i + 1"
-          :name="r.name"
-          :subtitle="r.by"
-          :art="artSrc(r.artUrl)"
-          :highlight="i === 0"
-          variant="type"
-        >
-          <Duration :minutes="r.minutes" /><small>, {{ r.plays }}×</small>
-        </RankedRow>
-        <ListFooter
-          :more-count="mainMore"
-          :expanded="mainOpen"
-          :overflow="mainAtCap ? mainOver : 0"
-          @toggle="mainOpen = !mainOpen"
-        />
+        <div v-if="lead" class="mu-board">
+          <div class="mu-lead">
+            <span class="mu-cover">
+              <img v-if="leadArt && !leadFailed" :src="leadArt" alt="" loading="lazy" @error="leadFailed = true" />
+              <span v-else class="mu-mono">{{ leadMono }}</span>
+            </span>
+            <p class="mu-lead-name">{{ lead.name }}</p>
+            <p v-if="lead.by" class="mu-lead-by">{{ lead.by }}</p>
+            <p class="mu-lead-val"><Duration :minutes="lead.minutes" /><small>, {{ lead.plays }}×</small></p>
+          </div>
+          <div class="mu-rest">
+            <RankedRow
+              v-for="(r, i) in restRows"
+              :key="`${r.name}-${i}`"
+              :rank="i + 2"
+              :name="r.name"
+              :subtitle="r.by"
+              :art="artSrc(r.artUrl)"
+              variant="type"
+            >
+              <Duration :minutes="r.minutes" /><small>, {{ r.plays }}×</small>
+            </RankedRow>
+            <ListFooter
+              :more-count="mainMore"
+              :expanded="mainOpen"
+              :overflow="mainAtCap ? mainOver : 0"
+              @toggle="mainOpen = !mainOpen"
+            />
+          </div>
+        </div>
       </DrillPanel>
     </template>
   </ModuleSection>
@@ -254,25 +295,36 @@ const hasData = computed(() => d.value.ledger.length > 0 || d.value.topSongs.len
 .mu-top {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  margin-bottom: var(--space-4);
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+.mu-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4) var(--space-7);
+}
+.mu-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
+}
+.mu-tabs :deep(.st--small) {
+  min-width: 8rem;
 }
 .mu-bar {
-  order: 2;
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 @container (min-width: 720px) {
   .mu-top {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
     gap: var(--space-5);
   }
   .mu-bar {
-    order: 0;
-    grid-column: 2;
-    grid-row: 1;
+    justify-content: flex-end;
   }
 }
 .mu-scope {
@@ -280,11 +332,85 @@ const hasData = computed(() => d.value.ledger.length > 0 || d.value.topSongs.len
   font-size: var(--fs-meta);
   color: var(--muted);
 }
-.mu-stats {
+.mu-board {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: var(--space-4) var(--space-5);
-  grid-column: 1;
-  grid-row: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+@container (min-width: 720px) {
+  .mu-board {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--space-7);
+    align-items: start;
+  }
+}
+.mu-lead {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.mu-cover {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 1;
+  margin-bottom: var(--space-3);
+  border-radius: var(--r-2);
+  background: var(--surf-2);
+}
+.mu-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.mu-lead:hover .mu-cover img {
+  transform: scale(1.02);
+}
+.mu-mono {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-family: var(--f-d);
+  font-size: var(--fs-figure-xl);
+  font-weight: 800;
+  color: var(--muted);
+  border: 1px solid var(--line-1);
+  border-radius: var(--r-2);
+}
+.mu-lead-name {
+  margin: 0;
+  font-family: var(--f-d);
+  font-stretch: 75%;
+  font-weight: 800;
+  font-size: var(--fs-h1);
+  line-height: 1;
+  color: var(--ink-strong);
+  overflow-wrap: anywhere;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.mu-lead:hover .mu-lead-name {
+  color: var(--live-ink);
+}
+.mu-lead-by {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--ink);
+}
+.mu-lead-val {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.mu-lead-val small {
+  font-size: inherit;
+  color: var(--muted);
+}
+.mu-rest {
+  min-width: 0;
+}
+.mu-rest :deep(.rr):first-child {
+  border-top: 0;
 }
 </style>
