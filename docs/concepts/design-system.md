@@ -1,7 +1,15 @@
 # Design system
 
 Values (colours, type scale, spacing, radii, motion, breakpoints) live in
-`apps/web/DESIGN.md`, which is the source of truth. This document explains the
+`apps/web/DESIGN.md`, which is the source of truth. On 2026-12-21 the owner
+lifted four rules described below for the public pages: "purple means now" (the
+bright violet now also carries display type, links and one colour field, and live
+data is marked by the on-air marker plus a word), the motion limits (one entrance
+per page load and hover responses are allowed), the ban on light falloff (two
+tokens, on the screen and at the page top) and the 1040px column. The sections
+"The three rules", "Motion" and "Glow" below describe the reasoning of the
+earlier system and are kept for that reasoning; `DESIGN.md` states what holds
+now. The sections on elevation, states, freshness and TTL hold unchanged. This document explains the
 rules behind them. Hex values quoted below are from an earlier version of the
 system and are historical; where they differ, `DESIGN.md` wins. The 2026-11-18
 redesign is recorded in `docs/research/2026-11-18-redesign-research.md` and
