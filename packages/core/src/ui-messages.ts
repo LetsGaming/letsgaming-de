@@ -251,15 +251,11 @@ const EN = {
   waveDone: "Waved",
   waveLimited: "Too many waves for now, try again later.",
 
-  // The "this week" sentence on the home page. `{code}`, `{games}` and `{event}`
-  // are linked, so the word order stays inside the template, per language.
-  weekHour: "{n} hour",
-  weekHours: "{n} hours",
-  weekShare: "({pct}% {language})",
-  weekBoth: "I coded for {code}{share} and played for {games}.",
-  weekCodeOnly: "I coded for {code}{share}.",
-  weekGamesOnly: "I played for {games}.",
-  weekLatest: "{event}, {age} ago.",
+  weekCodeHour: "hour coding",
+  weekCodeHours: "hours coding",
+  weekGameHour: "hour playing",
+  weekGameHours: "hours playing",
+  weekShare: "{pct}% {language}",
 
   freshFresh: "synced {age} ago",
   freshStale: "{age} old",
@@ -496,13 +492,11 @@ const DE: Messages = {
   waveDone: "Hallo gesagt",
   waveLimited: "Gerade zu oft gewinkt, versuch es später erneut.",
 
-  weekHour: "{n} Stunde",
-  weekHours: "{n} Stunden",
-  weekShare: "({pct} % {language})",
-  weekBoth: "Ich habe {code}{share} programmiert und {games} gespielt.",
-  weekCodeOnly: "Ich habe {code}{share} programmiert.",
-  weekGamesOnly: "Ich habe {games} gespielt.",
-  weekLatest: "{event}, vor {age}.",
+  weekCodeHour: "Stunde programmiert",
+  weekCodeHours: "Stunden programmiert",
+  weekGameHour: "Stunde gespielt",
+  weekGameHours: "Stunden gespielt",
+  weekShare: "{pct} % {language}",
 
   freshFresh: "vor {age} synchronisiert",
   freshStale: "{age} alt",

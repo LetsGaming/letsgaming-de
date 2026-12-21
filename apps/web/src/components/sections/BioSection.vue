@@ -46,7 +46,7 @@ const parts = computed(() => {
 </template>
 
 <style scoped>
-/* About is one reading page: the contact band below it is its own full-width
+/* About is one reading page: the contact section below it is its own full-width
    block, so the two-column aside layout from app.css is switched off here. */
 @media (min-width: 1000px) {
   :global(.panel:has(> .module-section[data-kind="bio"] + .module-section[data-kind="contact"])) {
@@ -69,13 +69,13 @@ const parts = computed(() => {
   margin-bottom: var(--space-4);
 }
 .bio-opener {
-  max-width: 24ch;
+  max-width: 32ch;
   margin: 0;
   font-family: var(--f-d);
   font-stretch: 75%;
   font-weight: 700;
-  font-size: clamp(2.25rem, 1.1rem + 4.4vw, 4.75rem);
-  line-height: 1.04;
+  font-size: var(--fs-h1);
+  line-height: 1.12;
   letter-spacing: -0.01em;
   color: var(--ink-strong);
   text-wrap: balance;

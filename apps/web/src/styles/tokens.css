@@ -104,11 +104,6 @@
 
   --track: var(--surf-2);
 
-  /* The colour field: one full-width violet band per page. Same value in both
-     themes; white on it is 8.9:1, --on-field-soft 6.54:1. */
-  --field: #6424a8;
-  --on-field: #fff;
-  --on-field-soft: #e6d6ff;
 
   /* The screen: the on-air panel. It is dark in both themes, a lit screen in the
      room, so its tokens do not change with the theme. Ink on --screen 15.46:1,
@@ -181,10 +176,9 @@
   --fs-display: clamp(2.5rem, 1.6rem + 4vw, 4.25rem);
   --fs-figure: clamp(2rem, 1.4rem + 2.5vw, 3rem);
   /* Poster scale: the Home statement and one figure per page. */
-  --fs-poster: clamp(3rem, 1.1rem + 7.4vw, 7.25rem);
+  --fs-poster: clamp(2.75rem, 1.4rem + 5.2vw, 5.5rem);
   --fs-figure-xl: clamp(3.25rem, 2rem + 5.2vw, 6rem);
   --fs-lede: clamp(1.1875rem, 1.05rem + 0.5vw, 1.4375rem);
-  --fs-section: clamp(1.75rem, 1.25rem + 2.1vw, 2.875rem);
   --fs-brand: 1.5rem;
   /* The CMS keeps its own --fs-micro (11px) in the .cms block below. */
 
@@ -208,8 +202,6 @@
   --w-page: 1240px;
   --w-read: 66ch;
   --pad-page: clamp(var(--space-4), 4.5vw, var(--space-7));
-  /* The colour of a full-bleed band; the band sets it. */
-  --bleed: transparent;
 
   /* ── Spacing (2px grid). Unchanged from the prototype: the values were already
      the ones in use, and spacing doesn't differ between themes. */

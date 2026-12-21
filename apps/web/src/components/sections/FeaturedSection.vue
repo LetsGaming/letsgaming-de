@@ -44,9 +44,8 @@ function open(name: string) {
           </div>
           <div class="body">
             <h3 class="name" :title="p.name">{{ p.name }}</h3>
-            <p v-if="p.tag || p.featured" class="facts">
-              <span v-if="p.tag" class="lang"><span class="ldot" :style="{ background: langColor(p.tag) }" />{{ p.tag }}</span>
-              <span v-if="p.featured">{{ t("featuredPinned") }}</span>
+            <p v-if="p.tag" class="facts">
+              <span class="lang"><span class="ldot" :style="{ background: langColor(p.tag) }" />{{ p.tag }}</span>
             </p>
             <p v-if="p.description" class="desc">{{ p.description }}</p>
             <p v-if="p.meta.length" class="meta"><span v-for="(m, j) in p.meta" :key="j">{{ m }}</span></p>
@@ -58,7 +57,6 @@ function open(name: string) {
           <SmartLink class="prow" :href="p.href" @click="open(p.name)">
             <span class="prow-name" :title="p.name">{{ p.name }}</span>
             <span v-if="p.tag" class="lang"><span class="ldot" :style="{ background: langColor(p.tag) }" />{{ p.tag }}</span>
-            <span v-if="p.featured" class="pinned">{{ t("featuredPinned") }}</span>
             <span v-if="p.description" class="prow-desc">{{ p.description }}</span>
           </SmartLink>
         </li>
@@ -98,47 +96,10 @@ function open(name: string) {
 }
 .lead-type {
   grid-template-columns: minmax(0, 1fr);
-  padding: var(--space-6);
-  background: var(--surf-1);
-  border: 1px solid var(--line-1);
-  border-radius: var(--r-3);
-  transition:
-    background var(--dur-fast) ease,
-    border-color var(--dur-fast) ease;
-}
-.lead-type .name {
-  font-stretch: 68%;
-  font-weight: 800;
-  font-size: var(--fs-figure-xl);
-  line-height: 0.95;
+  max-width: var(--w-read);
 }
 .lead-type .desc {
   font-size: var(--fs-lede);
-}
-.lead-type:hover {
-  background: var(--surf-2);
-  border-color: var(--line-2);
-}
-@container (min-width: 720px) {
-  .lead-type .body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: var(--space-8);
-    align-items: end;
-  }
-  .lead-type .name,
-  .lead-type .facts {
-    grid-column: 1;
-  }
-  .lead-type .desc {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    margin: 0;
-    align-self: end;
-  }
-  .lead-type .meta {
-    grid-column: 1 / -1;
-  }
 }
 .body {
   min-width: 0;
@@ -214,13 +175,12 @@ function open(name: string) {
 .prow-name {
   font-family: var(--f-d);
   font-stretch: 75%;
-  font-size: var(--fs-h2);
+  font-size: var(--fs-h3);
   font-weight: 700;
   color: var(--ink-strong);
   overflow-wrap: anywhere;
 }
-.prow .lang,
-.prow .pinned {
+.prow .lang {
   color: var(--muted);
 }
 .prow-desc {
@@ -228,8 +188,8 @@ function open(name: string) {
   min-width: 0;
   color: var(--muted);
   display: -webkit-box;
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

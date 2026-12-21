@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { compactNumber, relativeTime } from "../src/format.js";
 import { t } from "../src/ui-messages.js";
 
-test("relativeTime floors at 1m, not 'now' — every consumer composes it into an '{age} ago' template", () => {
+test("relativeTime floors at 1m, not 'now': every consumer composes it into an '{age} ago' template", () => {
   const now = new Date("2026-01-01T12:00:00Z");
   assert.equal(relativeTime("2026-01-01T11:59:59Z", now), "1m"); // 1 second ago
   assert.equal(relativeTime("2026-01-01T12:00:00Z", now), "1m"); // this instant
@@ -40,7 +40,7 @@ test("compact numbers and ages follow the locale", () => {
 });
 
 test("a fractional number in a message follows the locale; a whole one stays plain", () => {
-  assert.match(t("weekHours", "en", { n: 11.4 }), /11\.4/);
-  assert.match(t("weekHours", "de", { n: 11.4 }), /11,4/);
-  assert.match(t("weekHours", "de", { n: 12 }), /12/);
+  assert.match(t("weekShare", "en", { pct: 11.4, language: "x" }), /11\.4/);
+  assert.match(t("weekShare", "de", { pct: 11.4, language: "x" }), /11,4/);
+  assert.match(t("weekShare", "de", { pct: 12, language: "x" }), /12/);
 });

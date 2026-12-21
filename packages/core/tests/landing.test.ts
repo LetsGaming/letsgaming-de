@@ -53,7 +53,7 @@ const week = (over: Partial<ResolveInput> = {}) => {
   const m = resolve(over).modules.week;
   return m?.kind === "week" ? m.data : undefined;
 };
-const sentence = (over: Partial<ResolveInput> = {}) => week(over)?.parts.map((p) => p.text).join("");
+const figures = (over: Partial<ResolveInput> = {}) => week(over)?.figures.map((f) => [f.value, f.label]);
 
 const playing = (over: Partial<ResolveInput> = {}) => {
   const m = resolve(over).modules.playing;
@@ -164,62 +164,43 @@ test("hero carries the wave count", () => {
   assert.equal(hero().waves, 0);
 });
 
-test("week: one sentence from code hours, play hours and the latest event, each fact linked", () => {
-  const input = { source: { github, wakapi }, playHistory, freshness: freshInput() };
-  assert.equal(
-    sentence(input),
-    "I coded for 28.3 hours (46% TypeScript) and played for 2 hours. Pushed to plantcare-tracker, 2d ago.",
-  );
-  const linked = week(input)?.parts.filter((p) => p.href);
-  assert.deepEqual(
-    linked?.map((p) => [p.role, p.href]),
-    [
-      ["code", "/code"],
-      ["games", "/life"],
-      ["event", "/code"],
-    ],
-  );
+test("week: code hours and play hours as two linked figures", () => {
+  const data = week({ source: { github, wakapi }, playHistory, freshness: freshInput() });
+  assert.deepEqual(data?.figures, [
+    { role: "code", value: 28.3, label: "hours coding", detail: "46% TypeScript", href: "/code" },
+    { role: "games", value: 2, label: "hours playing", href: "/life" },
+  ]);
 });
 
-test("week: German keeps its own word order and number format", () => {
-  const text = sentence({ source: { github, wakapi }, playHistory, freshness: freshInput(), locale: "de" });
-  assert.equal(
-    text,
-    `Ich habe 28,3 Stunden (46${String.fromCharCode(160)}% TypeScript) programmiert und 2 Stunden gespielt. Push nach plantcare-tracker, vor 2 T.`,
+test("week: German labels", () => {
+  const data = week({ source: { wakapi }, playHistory, freshness: freshInput(), locale: "de" });
+  assert.deepEqual(
+    data?.figures.map((f) => f.label),
+    ["Stunden programmiert", "Stunden gespielt"],
   );
+  assert.equal(data?.figures[0]?.detail, `46${String.fromCharCode(160)}% TypeScript`);
 });
 
 test("week: one hour is singular", () => {
   const one = { ledger: [{ day: "2026-03-10", minutes: 60 }], heat: [], timeZone: "UTC" };
-  assert.equal(sentence({ playHistory: one }), "I played for 1 hour.");
+  assert.deepEqual(figures({ playHistory: one }), [[1, "hour playing"]]);
 });
 
-test("week: a clause with no data is dropped, and the sentence still reads whole", () => {
-  assert.equal(
-    sentence({ source: { wakapi }, freshness: freshInput() }),
-    "I coded for 28.3 hours (46% TypeScript).",
-  );
-  assert.equal(
-    sentence({ source: { github }, freshness: freshInput() }),
-    "Pushed to plantcare-tracker, 2d ago.",
-  );
+test("week: a figure with no data is dropped, and the latest event alone shows nothing", () => {
+  assert.deepEqual(figures({ source: { wakapi }, freshness: freshInput() }), [[28.3, "hours coding"]]);
+  assert.equal(week({ source: { github }, freshness: freshInput() }), undefined);
 });
 
 test("week: old numbers are never presented as this week's", () => {
-  const staleWakapi = freshInput({ wakapi: 300 });
-  const v = week({ source: { github, wakapi }, playHistory, freshness: staleWakapi });
-  assert.equal(v?.parts.map((p) => p.text).join(""), "I played for 2 hours. Pushed to plantcare-tracker, 2d ago.");
+  const v = week({ source: { wakapi }, playHistory, freshness: freshInput({ wakapi: 300 }) });
+  assert.deepEqual(
+    v?.figures.map((f) => f.role),
+    ["games"],
+  );
   assert.equal(v?.freshness?.state, "stale");
 
-  const failed = week({
-    source: { github, wakapi },
-    freshness: { ...freshInput(), failedAt: { github: syncedAgo(1) } },
-  });
-  assert.equal(failed?.parts.map((p) => p.text).join(""), "I coded for 28.3 hours (46% TypeScript).");
-  assert.equal(failed?.freshness?.state, "failed");
-
   const otherRange = { ...wakapi, range: "last 30 days" };
-  assert.equal(sentence({ source: { wakapi: otherRange }, freshness: freshInput() }), undefined);
+  assert.equal(week({ source: { wakapi: otherRange }, freshness: freshInput() }), undefined);
 });
 
 test("week: play hours follow the Show switches, and the module resolves to nothing when empty", () => {

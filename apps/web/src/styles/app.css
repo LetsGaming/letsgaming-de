@@ -44,14 +44,6 @@ a {
   margin: 0 auto;
   padding: var(--space-5) var(--pad-page) var(--space-8);
 }
-/* A band whose colour spans the viewport while its content stays in the page
-   column. The colour is a spread shadow clipped to the band's own height, so the
-   band adds no width and cannot cause a horizontal scrollbar. */
-.bleed {
-  background: var(--bleed);
-  box-shadow: 0 0 0 100vmax var(--bleed);
-  clip-path: inset(0 -100vmax);
-}
 
 /* header / tabs */
 .skip {

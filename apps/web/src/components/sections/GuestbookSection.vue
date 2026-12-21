@@ -21,19 +21,16 @@ const { shown, expanded, moreCount } = useLimitedList({
   initial: 4,
   max: () => props.module.data.entries.length,
 });
-
-// Short notes are set large in the display face; a long one drops to the body face.
-const SHORT_NOTE = 140;
 </script>
 
 <template>
   <ModuleSection :id="module.id" :heading="module.data.heading" :note="module.data.note" gap="group">
-    <div class="gb">
+    <div class="gb" :class="{ 'gb--empty': !module.data.entries.length }">
       <div class="gb-main">
         <template v-if="module.data.entries.length">
           <ul class="gb-list">
             <li v-for="e in shown" :key="e.id">
-              <figure class="gb-note" :class="{ 'gb-note--long': e.message.length > SHORT_NOTE }">
+              <figure class="gb-note">
                 <blockquote>{{ e.message }}</blockquote>
                 <figcaption>
                   <span class="gb-name">{{ e.name }}</span>
@@ -84,23 +81,13 @@ const SHORT_NOTE = 140;
   margin: 0;
 }
 .gb-note blockquote {
-  margin: 0 0 var(--space-3);
-  font-family: var(--f-d);
-  font-stretch: 75%;
-  font-weight: 600;
-  font-size: var(--fs-h2);
-  line-height: 1.2;
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-lede);
+  line-height: 1.45;
   color: var(--ink-strong);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   text-wrap: pretty;
-}
-.gb-note--long blockquote {
-  font-family: var(--f-b);
-  font-stretch: 100%;
-  font-weight: 400;
-  font-size: var(--fs-lede);
-  line-height: 1.45;
 }
 .gb-note figcaption {
   display: flex;
@@ -117,17 +104,13 @@ const SHORT_NOTE = 140;
 .gb-age {
   font-variant-numeric: tabular-nums;
 }
+.gb--empty {
+  grid-template-columns: minmax(0, 34rem);
+  gap: var(--space-4);
+}
 .gb-empty {
-  max-width: 14ch;
   margin: 0;
-  font-family: var(--f-d);
-  font-stretch: 75%;
-  font-weight: 700;
-  font-size: var(--fs-section);
-  line-height: 1.05;
-  letter-spacing: -0.01em;
-  color: var(--ink-strong);
-  text-wrap: balance;
+  color: var(--muted);
 }
 .gb-side {
   padding: var(--space-5);

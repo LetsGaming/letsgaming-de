@@ -9,9 +9,6 @@
  * renders, so the server resolves it into `channel` and this switches on it: a
  * form when the relay is configured, a mailto when it isn't, and neither when
  * there's no address to offer either.
- *
- * The page's one colour field: a full-width band, so the way to reach the owner
- * is the strongest block on About.
  */
 import { computed } from "vue";
 import type { ResolvedModule } from "@lg/core";
@@ -51,7 +48,7 @@ const mailtoHref = computed(() =>
 </script>
 
 <template>
-  <ModuleSection :id="module.id" :heading="module.data.heading" gap="group" class="contact-band bleed">
+  <ModuleSection :id="module.id" :heading="module.data.heading" gap="group">
     <div class="contact" :class="{ 'contact--split': channel.kind === 'form' }">
       <div class="contact-intro">
         <p class="contact-lead">{{ t("aboutContactLead") }}</p>
@@ -80,26 +77,6 @@ const mailtoHref = computed(() =>
 </template>
 
 <style scoped>
-.contact-band {
-  --bleed: var(--field);
-  padding-top: var(--space-8);
-  padding-bottom: var(--space-8);
-  color: var(--on-field);
-}
-.contact-band :deep(.module-section__title) {
-  color: var(--on-field);
-}
-.contact-band :deep(:focus-visible),
-.contact-band :deep(input:focus),
-.contact-band :deep(textarea:focus) {
-  outline-color: var(--on-field);
-}
-.contact-band :deep(.field label) {
-  color: var(--on-field);
-}
-.contact-band :deep(.field .count) {
-  color: var(--on-field-soft);
-}
 .contact {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -111,7 +88,7 @@ const mailtoHref = computed(() =>
   margin: 0;
   font-size: var(--fs-lede);
   line-height: 1.4;
-  color: var(--on-field-soft);
+  color: var(--ink);
 }
 .contact-actions {
   display: flex;
@@ -127,37 +104,6 @@ const mailtoHref = computed(() =>
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: var(--space-9);
   }
-}
-/* Buttons on the field: white fill for the main action, an outline for the rest. */
-.contact-band :deep(.btn-primary) {
-  background: var(--on-field);
-  color: var(--field);
-  box-shadow: 0 4px 0 var(--on-field-soft);
-  transition:
-    transform var(--dur-press) var(--ease-out),
-    box-shadow var(--dur-press) var(--ease-out),
-    background-color var(--dur-fast) ease;
-}
-.contact-band :deep(.btn-primary:hover) {
-  background: var(--on-field-soft);
-}
-.contact-band :deep(.btn-primary:active) {
-  box-shadow: 0 1px 0 var(--on-field-soft);
-}
-.contact-band :deep(.btn-ghost) {
-  background: transparent;
-  color: var(--on-field);
-  box-shadow: inset 0 0 0 2px var(--on-field);
-  transition: background-color var(--dur-fast) ease;
-}
-.contact-band :deep(.btn-ghost:hover) {
-  background: color-mix(in srgb, var(--on-field) 16%, transparent);
-}
-.contact-band :deep(.btn-ghost:active) {
-  box-shadow: inset 0 0 0 2px var(--on-field);
-}
-.contact-band :deep(.btn-primary:disabled) {
-  box-shadow: none;
 }
 @media (max-width: 560px) {
   .contact-actions .btn {

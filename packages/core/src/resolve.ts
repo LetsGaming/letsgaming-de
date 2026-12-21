@@ -31,7 +31,7 @@ import {
   type SourceData,
   type SourceId,
 } from "./source.js";
-import type { EventView, FreshnessView, PostView, WeekPart, WrappedRankView } from "./view.js";
+import type { EventView, FreshnessView, PostView, WeekFigure, WrappedRankView } from "./view.js";
 import { firstParagraph, parsePost, POST_PREFIX } from "./frontmatter.js";
 import type { PublicGuestbookEntry } from "./guestbook.js";
 import {
@@ -563,19 +563,6 @@ export function resolveSiteView(input: ResolveInput): SiteView {
     ...(e.artUrl ? { artUrl: e.artUrl } : {}),
   });
 
-  const linked = (key: MessageKey, vars: Record<string, string | WeekPart>): WeekPart[] => {
-    const out: WeekPart[] = [];
-    for (const piece of uiText(key, locale).split(/(\{\w+\})/)) {
-      if (!piece) continue;
-      const name = /^\{(\w+)\}$/.exec(piece)?.[1];
-      const v = name ? vars[name] : undefined;
-      if (v === undefined) out.push({ text: piece });
-      else if (typeof v === "string") {
-        if (v) out.push({ text: v });
-      } else out.push(v);
-    }
-    return out;
-  };
   /** Resolve one module, or `null` when it shouldn't appear at all (currently
    *  only Wrapped, which is visible on a schedule). A null is dropped from the
    *  view entirely, so an out-of-window module is absent rather than hidden. */
@@ -712,7 +699,6 @@ export function resolveSiteView(input: ResolveInput): SiteView {
         const lifeHref = targetHref(navView, AREA.life);
         const w = source.wakapi;
         const wakapi = freshnessOf("wakapi", Boolean(w));
-        const github = freshnessOf("github", Boolean(gh));
         const weekOfCode = w && wakapi.state === "fresh" && /^last[ _]7[ _]days$/i.test(w.range.trim());
         const codeHours = weekOfCode ? Math.round(w.totalSeconds / 360) / 10 : 0;
         const topLanguage = weekOfCode ? w.languages[0] : undefined;
@@ -721,36 +707,32 @@ export function resolveSiteView(input: ResolveInput): SiteView {
           ? windowLedger(input.playHistory?.ledger ?? [], 7, now).reduce((sum, d) => sum + d.minutes, 0)
           : 0;
         const gameHours = Math.round(gameMinutes / 6) / 10;
-        const hours = (n: number) => T(n === 1 ? "weekHour" : "weekHours", { n });
-        const share =
-          codeHours > 0 && topLanguage
-            ? ` ${T("weekShare", { pct: Math.round(topLanguage.pct), language: topLanguage.name })}`
-            : "";
-        const code: WeekPart | undefined =
-          codeHours > 0 ? { text: hours(codeHours), href: codeHref, role: "code" } : undefined;
-        const games: WeekPart | undefined =
-          gameHours > 0 ? { text: hours(gameHours), href: lifeHref, role: "games" } : undefined;
-        const body = code && games
-          ? linked("weekBoth", { code, share, games })
-          : code
-            ? linked("weekCodeOnly", { code, share })
-            : games
-              ? linked("weekGamesOnly", { games })
-              : [];
-        const latest = github.state === "fresh" ? eventFeed()[0] : undefined;
-        const tail = latest
-          ? linked("weekLatest", {
-              event: { text: latest.text, href: codeHref, role: "event" },
-              age: relativeTime(latest.at, now, locale),
-            })
-          : [];
-        const parts = [...body, ...(body.length > 0 && tail.length > 0 ? [{ text: " " }] : []), ...tail];
-        if (parts.length === 0) return null;
-        const untrusted = [wakapi, github].find((f) => f.state === "stale" || f.state === "failed");
+        const figures: WeekFigure[] = [];
+        if (codeHours > 0) {
+          figures.push({
+            role: "code",
+            value: codeHours,
+            label: T(codeHours === 1 ? "weekCodeHour" : "weekCodeHours"),
+            ...(topLanguage
+              ? { detail: T("weekShare", { pct: Math.round(topLanguage.pct), language: topLanguage.name }) }
+              : {}),
+            ...(codeHref ? { href: codeHref } : {}),
+          });
+        }
+        if (gameHours > 0) {
+          figures.push({
+            role: "games",
+            value: gameHours,
+            label: T(gameHours === 1 ? "weekGameHour" : "weekGameHours"),
+            ...(lifeHref ? { href: lifeHref } : {}),
+          });
+        }
+        if (figures.length === 0) return null;
+        const untrusted = wakapi.state === "stale" || wakapi.state === "failed" ? wakapi : undefined;
         return {
           id: descriptor.id,
           kind: "week",
-          data: { heading, note, parts, ...(untrusted ? { freshness: untrusted } : {}) },
+          data: { heading, note, figures, ...(untrusted ? { freshness: untrusted } : {}) },
         };
       }
       case "playing": {

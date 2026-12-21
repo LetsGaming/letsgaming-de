@@ -223,16 +223,15 @@ export interface HeroView {
   };
 }
 
-/**
- * One run of text in the "this week" sentence. The sentence is assembled in the
- * resolver, in the visitor's language, from the message templates, so word order
- * can differ per locale. A part with an `href` is rendered as a link.
- */
-export interface WeekPart {
-  text: string;
+/** One number of the last seven days. */
+export interface WeekFigure {
+  /** Which fact this is, so a click can be counted per fact. */
+  role: "code" | "games";
+  value: number;
+  /** In the visitor's language and in the plural form that fits `value`. */
+  label: string;
+  detail?: string;
   href?: string;
-  /** Which fact a linked part states, so a click can be counted per fact. */
-  role?: "code" | "games" | "event";
 }
 
 export interface ActivityView extends SectionMeta {
@@ -275,7 +274,7 @@ export interface SectionMeta {
 /** Discriminated by `kind`; the frontend maps kind -> component. */
 export type ResolvedModule =
   | { id: string; kind: "hero"; data: HeroView }
-  | { id: string; kind: "week"; data: SectionMeta & { parts: WeekPart[] } }
+  | { id: string; kind: "week"; data: SectionMeta & { figures: WeekFigure[] } }
   | { id: string; kind: "areas"; data: SectionMeta & { areas: AreaCardView[] } }
   | { id: string; kind: "featured"; data: SectionMeta & { projects: ProjectView[]; moreHref: string } }
   | {

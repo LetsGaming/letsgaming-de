@@ -50,7 +50,7 @@ defineProps<{
   font-family: var(--f-d);
   font-stretch: 75%;
   font-weight: 800;
-  font-size: var(--fs-section);
+  font-size: var(--fs-h2);
   line-height: 1;
   letter-spacing: -0.01em;
   color: var(--ink-strong);

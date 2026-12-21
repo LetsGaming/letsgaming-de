@@ -75,7 +75,7 @@ function goHome() {
 h1 {
   margin: var(--space-5) 0 var(--space-4);
   max-width: 18ch;
-  font-size: var(--fs-section);
+  font-size: var(--fs-h2);
   line-height: 1.05;
 }
 .msg {

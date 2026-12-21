@@ -130,7 +130,7 @@ const opId = (method: string, path: string) => `op-${method.toLowerCase()}-${slu
                   <td><span class="api-status" :data-ok="r.status.startsWith('2') ? '' : null">{{ r.status }}</span></td>
                   <td>
                     <SmartLink v-if="r.schema" :href="`#schema-${r.schema}`"><code>{{ r.schema }}</code></SmartLink>
-                    <span v-else class="api-dim">—</span>
+                    <span v-else class="api-dim">none</span>
                   </td>
                   <td>{{ r.description }}</td>
                 </tr>
@@ -183,7 +183,7 @@ const opId = (method: string, path: string) => `op-${method.toLowerCase()}-${slu
   margin: 0;
   font-stretch: 75%;
   font-weight: 700;
-  font-size: var(--fs-section);
+  font-size: var(--fs-h2);
   line-height: 1;
 }
 .api :deep(a) {

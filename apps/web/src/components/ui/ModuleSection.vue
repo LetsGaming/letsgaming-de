@@ -70,7 +70,7 @@ withDefaults(defineProps<Props>(), { variant: "plain", gap: "related" });
   font-family: var(--f-d);
   font-weight: 700;
   font-stretch: 75%;
-  font-size: var(--fs-section);
+  font-size: var(--fs-h2);
   line-height: 1;
   letter-spacing: -0.01em;
   color: var(--ink-strong);

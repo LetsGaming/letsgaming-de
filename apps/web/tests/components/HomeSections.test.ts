@@ -7,69 +7,36 @@ import RecentSection from "../../src/components/sections/RecentSection.vue";
 
 type Mod<K extends ResolvedModule["kind"]> = Extract<ResolvedModule, { kind: K }>;
 
-const week = (parts: Mod<"week">["data"]["parts"], extra = {}): Mod<"week"> => ({
+const week = (figures: Mod<"week">["data"]["figures"], extra = {}): Mod<"week"> => ({
 	id: "week",
 	kind: "week",
-	data: { heading: "This week", parts, ...extra },
+	data: { heading: "This week", figures, ...extra },
 });
 
 describe("WeekSection", () => {
-	it("renders the parts in order as one paragraph, linking only parts with an href", () => {
+	it("renders each figure with its label, linked when it has a target", () => {
 		const wrapper = mount(WeekSection, {
 			props: {
 				module: week([
-					{ text: "I coded " },
-					{ text: "12.5 hours", href: "/code", role: "code" },
-					{ text: " and played " },
-					{ text: "6 hours", href: "/life", role: "games" },
-					{ text: "." },
+					{ role: "code", value: 12.5, label: "hours coding", detail: "46% TypeScript", href: "/code" },
+					{ role: "games", value: 6, label: "hours playing" },
 				]),
 			},
 		});
 		expect(wrapper.find("h2").text()).toBe("This week");
-		expect(wrapper.findAll("p")).toHaveLength(1);
-		expect(wrapper.find("p").text()).toBe("I coded 12.5 hours and played 6 hours.");
-		const links = wrapper.findAll("a");
-		expect(links.map((a) => a.attributes("href"))).toEqual(["/code", "/life"]);
-		expect(links.map((a) => a.text())).toEqual(["12.5 hours", "6 hours"]);
-		expect(wrapper.find("ul, ol").exists()).toBe(false);
-	});
-
-	it("puts the latest event on its own line, so it never wraps off the sentence", () => {
-		const wrapper = mount(WeekSection, {
-			props: {
-				module: week([
-					{ text: "I coded " },
-					{ text: "12.5 hours", href: "/code", role: "code" },
-					{ text: ". " },
-					{ text: "Pushed to plantcare-tracker", href: "/code", role: "event" },
-					{ text: ", 2d ago." },
-				]),
-			},
-		});
-		const lines = wrapper.findAll("p");
-		expect(lines).toHaveLength(2);
-		expect(lines[0]!.text()).toBe("I coded 12.5 hours.");
-		expect(lines[1]!.text()).toBe("Pushed to plantcare-tracker, 2d ago.");
-		expect(lines[1]!.find("a").text()).toBe("Pushed to plantcare-tracker");
-	});
-
-	it("shows an event alone as the main line when nothing else has data", () => {
-		const wrapper = mount(WeekSection, {
-			props: { module: week([{ text: "Pushed to x", href: "/code", role: "event" }, { text: ", 2d ago." }]) },
-		});
-		expect(wrapper.findAll("p")).toHaveLength(1);
-		expect(wrapper.find("p").classes()).toContain("alone");
-	});
-
-	it("renders a text-only sentence without links", () => {
-		const wrapper = mount(WeekSection, { props: { module: week([{ text: "A quiet week." }]) } });
-		expect(wrapper.find("p").text()).toBe("A quiet week.");
-		expect(wrapper.find("a").exists()).toBe(false);
+		const items = wrapper.findAll("li");
+		expect(items).toHaveLength(2);
+		expect(items[0]!.text()).toContain("12.5");
+		expect(items[0]!.text()).toContain("46% TypeScript");
+		expect(items[0]!.find("a").attributes("href")).toBe("/code");
+		expect(items[1]!.text()).toContain("hours playing");
+		expect(items[1]!.find("a").exists()).toBe(false);
 	});
 
 	it("shows the note beside the heading", () => {
-		const wrapper = mount(WeekSection, { props: { module: week([{ text: "x" }], { note: "Last 7 days" }) } });
+		const wrapper = mount(WeekSection, {
+			props: { module: week([{ role: "code", value: 1, label: "hour coding" }], { note: "Last 7 days" }) },
+		});
 		expect(wrapper.find("header").text()).toContain("Last 7 days");
 	});
 });
@@ -89,20 +56,18 @@ const SONGS = [
 ];
 
 describe("PlayingSection", () => {
-	it("renders games as tiles and songs as a typographic list, with h3 sub-headings", () => {
+	it("lists games and songs as ranked rows, with h3 sub-headings, with h3 sub-headings", () => {
 		const wrapper = mount(PlayingSection, { props: { module: playing({ games: GAMES, songs: SONGS }) } });
 		expect(wrapper.find("h2").text()).toBe("Playing");
 		expect(wrapper.findAll("h3")).toHaveLength(2);
-		const tiles = wrapper.findAll("li.at");
-		expect(tiles).toHaveLength(2);
-		expect(tiles[0]!.text()).toContain("Minecraft");
-		expect(tiles[0]!.text().replace(/\s/g, "")).toContain("2h");
-		expect(tiles[1]!.text()).toContain("+");
 		const rows = wrapper.findAll(".rr");
-		expect(rows).toHaveLength(2);
-		expect(rows[0]!.text()).toContain("Tek It");
-		expect(rows[0]!.text()).toContain("Cafune");
-		expect(rows[0]!.text()).toContain("7×");
+		expect(rows).toHaveLength(4);
+		expect(rows[0]!.text()).toContain("Minecraft");
+		expect(rows[0]!.text().replace(/\s/g, "")).toContain("2h");
+		expect(rows[1]!.text()).toContain("+");
+		expect(rows[2]!.text()).toContain("Tek It");
+		expect(rows[2]!.text()).toContain("Cafune");
+		expect(rows[2]!.text()).toContain("7×");
 	});
 
 	it("has one link, to the area that holds the rest", () => {
@@ -115,10 +80,10 @@ describe("PlayingSection", () => {
 	it("renders only the group that has data", () => {
 		const gamesOnly = mount(PlayingSection, { props: { module: playing({ games: GAMES }) } });
 		expect(gamesOnly.findAll("h3")).toHaveLength(1);
-		expect(gamesOnly.find(".rr").exists()).toBe(false);
+		expect(gamesOnly.findAll(".rr")).toHaveLength(2);
 		const songsOnly = mount(PlayingSection, { props: { module: playing({ songs: SONGS }) } });
 		expect(songsOnly.findAll("h3")).toHaveLength(1);
-		expect(songsOnly.find("li.at").exists()).toBe(false);
+		expect(songsOnly.findAll(".rr")).toHaveLength(2);
 	});
 
 	it("leaves out the song art when there is none", () => {

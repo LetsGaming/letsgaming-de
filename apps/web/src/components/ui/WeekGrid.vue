@@ -56,8 +56,7 @@ const rows = computed(() => {
     <div class="wg-days" aria-hidden="true">
       <span v-for="d in days" :key="d">{{ d }}</span>
     </div>
-    <div class="wg-plot">
-      <div class="wg-grid" role="img" :aria-label="label">
+    <div class="wg-grid" role="img" :aria-label="label">
         <template v-for="(hours, day) in rows" :key="day">
           <i
             v-for="(level, hour) in hours"
@@ -66,10 +65,9 @@ const rows = computed(() => {
             :class="{ lit: day === now.day && hour === now.hour }"
           />
         </template>
-      </div>
-      <div class="wg-axis" aria-hidden="true">
-        <span>00</span><span>06</span><span>12</span><span>18</span><span>23</span>
-      </div>
+    </div>
+    <div class="wg-axis" aria-hidden="true">
+      <span>00</span><span>06</span><span>12</span><span>18</span><span>23</span>
     </div>
     <p class="wg-key" aria-hidden="true"><i class="lit" />{{ t("onAirGridNow") }}</p>
   </div>
@@ -85,6 +83,7 @@ const rows = computed(() => {
 .wg-days {
   display: grid;
   grid-template-rows: repeat(7, 1fr);
+  gap: var(--sp-2);
   font-size: 0.75rem;
   line-height: 1;
   color: var(--screen-muted);
@@ -134,6 +133,7 @@ const rows = computed(() => {
   }
 }
 .wg-axis {
+  grid-column: 2;
   display: flex;
   justify-content: space-between;
   margin-top: var(--space-1);

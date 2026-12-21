@@ -106,7 +106,7 @@ useSeo({
   margin-bottom: var(--space-6);
   font-stretch: 75%;
   font-weight: 700;
-  font-size: var(--fs-section);
+  font-size: var(--fs-h2);
   line-height: 1;
   overflow-wrap: break-word;
 }

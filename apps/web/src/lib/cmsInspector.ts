@@ -15,7 +15,7 @@ export interface SyncedInfo {
 
 export const SYNCED_INFO: Partial<Record<ModuleKind, SyncedInfo>> = {
   areas: { source: null, from: "Built from the site's pages. Rename a page or edit its description to change a card." },
-  week: { source: null, from: "One sentence built from coding time, play time and the latest GitHub event." },
+  week: { source: null, from: "Coding time and play time of the last 7 days." },
   playing: { source: "presence", from: "Top games and songs come from the play and listening history the presence sampler records." },
   recent: { source: "github", from: "The latest events come from GitHub." },
   activity: { source: "github", from: "The contribution calendar comes from GitHub." },

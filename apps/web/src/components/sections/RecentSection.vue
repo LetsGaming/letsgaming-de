@@ -36,39 +36,9 @@ const { t } = useT();
   color: var(--muted);
 }
 .feed {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0 var(--space-8);
+  max-width: 48rem;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-@container (min-width: 900px) {
-  .feed {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container (max-width: 899px) {
-  .feed {
-    max-width: 48rem;
-  }
-}
-/* The newest event leads the feed at display size. */
-.feed li:first-child {
-  grid-column: 1 / -1;
-  padding-bottom: var(--space-3);
-  margin-bottom: var(--space-3);
-  border-bottom: 1px solid var(--line-1);
-}
-.feed li:first-child :deep(.et) {
-  font-family: var(--f-d);
-  font-stretch: 75%;
-  font-weight: 700;
-  font-size: var(--fs-h1);
-  line-height: 1.05;
-  color: var(--ink-strong);
-}
-.feed li:first-child :deep(.ev) {
-  align-items: start;
 }
 </style>

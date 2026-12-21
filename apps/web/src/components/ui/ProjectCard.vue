@@ -168,7 +168,7 @@ function onClick() {
   padding-block: var(--space-5);
 }
 .pinned .p-link {
-  font-size: var(--fs-section);
+  font-size: var(--fs-h2);
 }
 
 @container (min-width: 720px) {
