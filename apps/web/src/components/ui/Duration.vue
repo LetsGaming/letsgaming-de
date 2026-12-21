@@ -32,7 +32,7 @@ const parts = computed(() => splitDuration(props.minutes));
     <template v-if="parts.showHours"
       >{{ parts.hours }}<small>{{ t("hoursShort") }}</small></template
     ><template v-if="parts.showMinutes"
-      ><span v-if="parts.showHours" class="dur-gap"> </span>{{ parts.minutes
+      ><span v-if="parts.showHours" class="dur-gap" />{{ parts.minutes
       }}<small>{{ t("minutesShort") }}</small></template
     >
   </span>
@@ -42,5 +42,14 @@ const parts = computed(() => splitDuration(props.minutes));
 /* Keeps "1h 15min" from breaking across lines mid-duration. */
 .dur {
   white-space: nowrap;
+}
+/* The gaps are CSS, not text: a space in the template is dropped when the
+   component renders inside tight markup, which ran "7h" into "28min". */
+.dur small {
+  margin-left: 0.14em;
+}
+.dur-gap {
+  display: inline-block;
+  width: 0.32em;
 }
 </style>

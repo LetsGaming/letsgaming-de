@@ -90,9 +90,15 @@ provide(SYNCED_RELATIVE_KEY, props.site.syncedRelative);
       </div>
 
       <footer>
-        <p v-if="site.syncedRelative" class="foot-sync">{{ t("freshFresh", { age: site.syncedRelative }) }}</p>
-        <nav class="foot-links" :aria-label='t("footerLabel")'>
+        <div class="foot-id">
+          <span class="foot-name">{{ site.meta.name }}</span>
           <span>@{{ site.meta.handle }}</span>
+          <p v-if="site.syncedRelative" class="foot-sync">{{ t("freshFresh", { age: site.syncedRelative }) }}</p>
+        </div>
+        <nav class="foot-links" :aria-label='t("navLabel")'>
+          <SmartLink v-for="a in site.nav" :key="a.id" :href="areaHref(site.nav, a.id)">{{ a.label }}</SmartLink>
+        </nav>
+        <nav class="foot-links" :aria-label='t("footerLabel")'>
           <SmartLink href="/docs">{{ t("docs") }}</SmartLink>
           <SmartLink href="/datenschutz">{{ t("privacy") }}</SmartLink>
         </nav>

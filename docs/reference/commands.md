@@ -20,7 +20,7 @@ pinned in `package.json` under `packageManager`). Run these from the repo root.
 | `pnpm analytics:rollup [--from YYYY-MM-DD --to YYYY-MM-DD]` | Rebuild the materialized analytics rollups from the hourly counters. No range: catch both grains up. With a range (both flags): recompute those Europe/Berlin days. Idempotent. In Docker: `docker compose run --rm server node dist/analytics/rollup-cli.js`. |
 | `pnpm lint:nav` | Fail if the nav breaks an information-architecture gate. |
 | `pnpm lint:tokens` | Fail if a `var(--x)` resolves to nothing, or a raw value duplicates a spacing or type token. |
-| `pnpm lint:design` | Fail on the design rules a grep can decide (no middle dots, arrows on links, uppercase labels; mono and accent held to per-file allowances; no new em or en dashes in comments). See `apps/web/DESIGN.md`, "Enforcement". |
+| `pnpm lint:design` | Fail on the design rules a grep can decide (no middle dots, arrows on links, uppercase labels; mono held to a per-file allowance; gradients only from tokens; no new em or en dashes in comments). See `apps/web/DESIGN.md`, "Enforcement". |
 | `pnpm typecheck` | Typecheck every package, including `vue-tsc` for the web app. |
 | `pnpm test` | Unit and integration tests. |
 | `pnpm build` | Nav, token and design lint, then build the packages, then the server, then the web app. |

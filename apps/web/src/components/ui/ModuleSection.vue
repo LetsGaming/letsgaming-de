@@ -44,7 +44,7 @@ withDefaults(defineProps<Props>(), { variant: "plain", gap: "related" });
 <style scoped>
 .module-section {
   container-type: inline-size;
-  margin-top: var(--space-7);
+  margin-top: var(--space-8);
 }
 .module-section.gap-group {
   margin-top: var(--space-9);
@@ -62,13 +62,16 @@ withDefaults(defineProps<Props>(), { variant: "plain", gap: "related" });
 .module-section__head {
   display: flex;
   align-items: baseline;
-  gap: var(--sp-12);
-  margin-bottom: var(--sp-22);
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin-bottom: var(--space-5);
 }
 .module-section__title {
   font-family: var(--f-d);
-  font-weight: 600;
-  font-size: var(--fs-h2);
+  font-weight: 700;
+  font-stretch: 75%;
+  font-size: var(--fs-section);
+  line-height: 1;
   letter-spacing: -0.01em;
   color: var(--ink-strong);
 }

@@ -53,11 +53,11 @@
         "kind": "hero",
         "data": {
           "headline": {
-            "before": "I build websites. After hours I ",
-            "highlight": "tinker",
-            "after": "."
+            "before": "I build websites. ",
+            "highlight": "This one runs itself.",
+            "after": ""
           },
-          "lede": "I'm a full-time web developer in Germany. Outside work I build plant sensors, LED strips and a home lab.",
+          "lede": "I'm Domenic, a full-time web developer in Germany. What I code, play and listen to shows up here on its own. Plant sensors, LED strips and a home lab are in there too.",
           "status": {
             "verb": "building",
             "now": "plantcare-tracker"
@@ -85,7 +85,13 @@
             }
           ],
           "presenceEnabled": true,
-          "waves": 0
+          "waves": 0,
+          "onAir": {
+            "heat": [],
+            "timeZone": "Europe/Berlin",
+            "handle": "LetsGaming",
+            "moreHref": "/life"
+          }
         }
       },
       "featured": {
@@ -372,11 +378,11 @@
         "kind": "hero",
         "data": {
           "headline": {
-            "before": "Ich baue Websites. Nach Feierabend ",
-            "highlight": "bastle",
-            "after": " ich."
+            "before": "Ich baue Websites. ",
+            "highlight": "Die hier pflegt sich selbst.",
+            "after": ""
           },
-          "lede": "Ich bin Webentwickler in Vollzeit. Nach der Arbeit baue ich Pflanzensensoren, LED-Streifen und ein Home Lab.",
+          "lede": "Ich bin Domenic, Webentwickler in Vollzeit. Was ich programmiere, spiele und höre, landet hier von selbst. Pflanzensensoren, LED-Streifen und ein Home Lab sind auch dabei.",
           "status": {
             "verb": "baue",
             "now": "plantcare-tracker"
@@ -404,7 +410,13 @@
             }
           ],
           "presenceEnabled": true,
-          "waves": 0
+          "waves": 0,
+          "onAir": {
+            "heat": [],
+            "timeZone": "Europe/Berlin",
+            "handle": "LetsGaming",
+            "moreHref": "/life"
+          }
         }
       },
       "featured": {

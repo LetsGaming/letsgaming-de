@@ -38,6 +38,7 @@ import {
   defaultPresenceSettings,
   isHidden,
   playtimeRows,
+  gameMetaKey,
   DEFAULT_TIMEZONE,
   type GameMeta,
   type PlaytimeEntry,
@@ -620,7 +621,38 @@ export function resolveSiteView(input: ResolveInput): SiteView {
         if (lastTrack && show.includes("music") && !isHidden(lastTrack.name, hidden)) {
           candidates.push({ kind: "music", ...lastTrack });
         }
-        const last = candidates.sort((a, b) => b.at.localeCompare(a.at))[0];
+        const last = [...candidates].sort((a, b) => b.at.localeCompare(a.at))[0];
+        const shownGame = candidates.find((c) => c.kind === "game");
+        const shownTrack = candidates.find((c) => c.kind === "music");
+        const cover = shownGame ? input.gameMeta?.get(gameMetaKey(shownGame.name))?.coverUrl : undefined;
+        const song = shownTrack
+          ? input.musicHistory?.topSongs.find((s) => s.name === shownTrack.name)
+          : undefined;
+        const onAir = {
+          ...(shownGame
+            ? {
+                game: {
+                  name: shownGame.name,
+                  relative: relativeTime(shownGame.at, now, locale),
+                  ...(cover ? { coverUrl: cover } : {}),
+                },
+              }
+            : {}),
+          ...(shownTrack
+            ? {
+                track: {
+                  name: shownTrack.name,
+                  relative: relativeTime(shownTrack.at, now, locale),
+                  ...(song?.by ? { by: song.by } : {}),
+                  ...(song?.artUrl ? { artUrl: song.artUrl } : {}),
+                },
+              }
+            : {}),
+          heat: show.includes("game") ? (input.playHistory?.heat ?? []) : [],
+          timeZone: input.playHistory?.timeZone ?? DEFAULT_TIMEZONE,
+          handle: content.meta.handle,
+          moreHref: targetHref(navView, AREA.life),
+        };
 
         // The first-paint decision is "where do I go next", so an internal primary
         // CTA leads and everything the CMS authored (GitHub, contact) steps back to
@@ -654,6 +686,7 @@ export function resolveSiteView(input: ResolveInput): SiteView {
             presenceEnabled: show.length > 0,
             ...(last ? { lastActivity: { ...last, relative: relativeTime(last.at, now, locale) } } : {}),
             waves: input.reactions?.wave ?? 0,
+            onAir,
             ...(avatar && (avatar.kind === "image" || avatar.kind === "gif")
               ? { avatar }
               : {}),

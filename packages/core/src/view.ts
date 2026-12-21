@@ -10,7 +10,7 @@
  * switches on `kind`. It never knows a module's data came from GitHub vs. the CMS.
  */
 
-import type { PlaytimeView } from "./presence.js";
+import type { PlaytimeHeatCell, PlaytimeView } from "./presence.js";
 import type { Tone } from "./content.js";
 import type { Locale } from "./i18n.js";
 import type { ActivityRange } from "./activity-range.js";
@@ -205,6 +205,22 @@ export interface HeroView {
   lastActivity?: { kind: "game" | "music"; name: string; at: string; relative: string };
   /** Global count of waves. */
   waves: number;
+  /**
+   * What the on-air panel shows next to the live presence: the last game and the
+   * last track (each only when its Show switch is on and its name is not hidden),
+   * with art where the store has it, and the weekday by hour play grid. Empty
+   * members mean there is no history yet.
+   */
+  onAir: {
+    game?: { name: string; relative: string; coverUrl?: string };
+    track?: { name: string; relative: string; by?: string; artUrl?: string };
+    heat: PlaytimeHeatCell[];
+    timeZone: string;
+    /** The owner's handle, shown in the panel head. */
+    handle: string;
+    /** Where the panel's "all games and music" link goes. */
+    moreHref: string;
+  };
 }
 
 /**

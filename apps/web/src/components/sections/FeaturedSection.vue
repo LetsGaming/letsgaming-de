@@ -98,16 +98,25 @@ function open(name: string) {
 }
 .lead-type {
   grid-template-columns: minmax(0, 1fr);
-  padding: var(--space-5);
+  padding: var(--space-6);
   background: var(--surf-1);
   border: 1px solid var(--line-1);
   border-radius: var(--r-3);
+  transition:
+    background var(--dur-fast) ease,
+    border-color var(--dur-fast) ease;
 }
 .lead-type .name {
-  font-stretch: 75%;
-  font-weight: 700;
+  font-stretch: 68%;
+  font-weight: 800;
+  font-size: var(--fs-figure-xl);
+  line-height: 0.95;
+}
+.lead-type .desc {
+  font-size: var(--fs-lede);
 }
 .lead-type:hover {
+  background: var(--surf-2);
   border-color: var(--line-2);
 }
 @container (min-width: 720px) {
@@ -143,12 +152,15 @@ function open(name: string) {
   color: var(--ink-strong);
   overflow-wrap: anywhere;
 }
+.name,
+.prow-name {
+  transition: color var(--dur-fast) ease;
+}
 .lead:hover .name,
 .lead:focus-visible .name,
 .prow:hover .prow-name,
 .prow:focus-visible .prow-name {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  color: var(--live-ink);
 }
 .facts,
 .meta {
@@ -182,7 +194,7 @@ function open(name: string) {
 .rows {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: var(--space-3) var(--space-6);
+  gap: var(--space-5) var(--space-7);
   margin: var(--space-6) 0 0;
   padding: 0;
   list-style: none;
@@ -200,8 +212,10 @@ function open(name: string) {
   font-size: var(--fs-small);
 }
 .prow-name {
-  font-size: var(--fs-h3);
-  font-weight: 600;
+  font-family: var(--f-d);
+  font-stretch: 75%;
+  font-size: var(--fs-h2);
+  font-weight: 700;
   color: var(--ink-strong);
   overflow-wrap: anywhere;
 }

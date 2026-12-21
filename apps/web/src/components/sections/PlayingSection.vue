@@ -93,15 +93,28 @@ const artSrc = (url?: string) => (url ? presenceMediaUrl({ url }) : undefined);
 @container (min-width: 900px) {
   .pl-body {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    gap: var(--space-7);
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: var(--space-8);
     align-items: start;
   }
   .pl-body .pl-group + .pl-group {
     margin-top: 0;
   }
   .pl-wall {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* The most played game leads the wall at full width. */
+  .pl-wall :deep(.at-1) {
+    grid-column: 1 / -1;
+  }
+  .pl-wall :deep(.at-1 .at-name) {
+    font-family: var(--f-d);
+    font-stretch: 75%;
+    font-weight: 700;
+    font-size: var(--fs-h2);
+  }
+  .pl-wall :deep(.at-1 .at-art) {
+    aspect-ratio: 21 / 9;
   }
 }
 .pl-songs {
