@@ -5,9 +5,22 @@
 // canonical, indexable page, so it gets a `noindex` instead of the tags that would
 // make search engines treat it as real content.
 import SmartLink from "~/components/ui/SmartLink.vue";
-import { useT } from "~/composables/useT";
+import { useLocale, useT } from "~/composables/useT";
 
 const props = defineProps<{ error: { statusCode: number; statusMessage?: string } }>();
+
+// No area page has rendered, so nothing has set the locale yet. Take it from the
+// address, else from the browser's language header on the server. The value
+// travels to the client with the page state, so both renders agree.
+const locale = useLocale();
+const queryLang = useRoute().query.lang;
+const explicit = Array.isArray(queryLang) ? queryLang[0] : queryLang;
+if (explicit === "en" || explicit === "de") {
+  locale.value = explicit;
+} else if (import.meta.server) {
+  const accepted = useRequestHeaders(["accept-language"])["accept-language"] ?? "";
+  if (/^\s*de\b/i.test(accepted)) locale.value = "de";
+}
 
 const { t } = useT();
 const isNotFound = computed(() => props.error.statusCode === 404);
@@ -16,6 +29,7 @@ const message = computed(() => t(isNotFound.value ? "errorNotFoundText" : "error
 
 useHead({
   title: `${props.error.statusCode} | letsgaming.de`,
+  htmlAttrs: { lang: locale.value },
   meta: [{ name: "robots", content: "noindex" }],
 });
 

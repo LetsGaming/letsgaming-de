@@ -2,6 +2,51 @@
 
 ## Unreleased
 
+The public pages have a new look, built around one idea: the site is a channel that
+is on air. The violet theme stays. The CMS is unchanged.
+
+### The public site
+
+- **Home opens with a live panel.** Next to the headline, a dark panel says "On air"
+  or "Off air", shows the game and the song that are running (or the last ones, with
+  their age) and a grid of the hours I usually play, with the current hour lit. With
+  no history it says so, and with presence switched off it is not shown.
+- **Bigger type and a clear order on every page.** Each section now has one leading
+  element: a headline, a cover, a figure or a chart. The page is wider (1240px instead
+  of 1040px), and one full-width violet band per page carries the week, the coding
+  hours or the contact block.
+- **Code** leads with the commits of the year and a full-width contribution chart.
+  Projects have large titles, and pinned projects come first.
+- **Life**: the presence panel uses the same dark screen, playtime and listening lead
+  with one figure, covers are larger, and hobbies are a plain list.
+- **About** opens with the first sentence of the bio as a statement. Contact is its
+  own band.
+- **Forms** show their character limits and their own error messages in English and
+  German, including the message for an unreachable server.
+- **The light theme is designed, not derived.** It has stronger surfaces and text, and
+  keeps the dark panel.
+- **Motion**: the first blocks of a page rise in once per load, links and tiles answer
+  a hover, and the lit hour in the grid breathes. All of it is off under reduced
+  motion.
+
+### Fixed
+
+- **Listening and playtime totals.** A total under 30 minutes was rounded to zero
+  hours and shown as "0min". The total is now shown in hours and minutes.
+- **Durations** no longer run the hours into the minutes ("7h 28min").
+- **German pages** no longer show the English labels of the "Lately" list when the
+  stored text has no German version.
+- **The API reference** no longer scrolls sideways on a phone.
+
+### Changed for people who edit the design
+
+- The accent is no longer limited to live data. `pnpm lint:design` dropped the
+  per-file accent allowance and now rejects a raw gradient outside the token file.
+  `apps/web/DESIGN.md` holds the new rules and the measured contrast of the new
+  tokens.
+- The hero view carries an `onAir` object (last game, last track, the weekday by hour
+  play grid). The playtime and music views carry `totalMinutes`.
+
 Analytics now counts human visits instead of requests, and says how sure it is. The
 dashboard, the privacy page and the way traffic is collected all changed.
 

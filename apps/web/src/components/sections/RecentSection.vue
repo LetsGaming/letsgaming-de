@@ -53,4 +53,22 @@ const { t } = useT();
     max-width: 48rem;
   }
 }
+/* The newest event leads the feed at display size. */
+.feed li:first-child {
+  grid-column: 1 / -1;
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line-1);
+}
+.feed li:first-child :deep(.et) {
+  font-family: var(--f-d);
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: var(--fs-h1);
+  line-height: 1.05;
+  color: var(--ink-strong);
+}
+.feed li:first-child :deep(.ev) {
+  align-items: start;
+}
 </style>

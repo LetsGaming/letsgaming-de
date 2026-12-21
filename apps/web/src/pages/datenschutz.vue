@@ -219,7 +219,7 @@ useSeo({
     </p>
 
     <p>
-      <SmartLink href="/">← zurück zur Startseite</SmartLink>
+      <SmartLink href="/">Zurück zur Startseite</SmartLink>
     </p>
   </div>
 </main>
