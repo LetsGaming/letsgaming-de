@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.2.0
 
 - **Your own cover images.** In the admin's page editor, select the Played or Listening block to
   find the "Cover images" card. Choose an image from the library for a game, song or artist, and the site shows it
