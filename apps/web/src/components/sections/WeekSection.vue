@@ -27,7 +27,7 @@ const track = (role: WeekPart["role"]) => {
 </script>
 
 <template>
-  <ModuleSection :id="module.id" :heading="module.data.heading" gap="tight">
+  <ModuleSection :id="module.id" class="week-band bleed" :heading="module.data.heading">
     <template #note>
       <span v-if="module.data.note" class="note">{{ module.data.note }}</span>
       <Freshness :freshness="module.data.freshness" />
@@ -48,49 +48,77 @@ const track = (role: WeekPart["role"]) => {
 </template>
 
 <style scoped>
+/* The page's one colour field: a full-width violet band that carries the week in
+   one sentence. Everything on it uses the on-field tokens. */
+.week-band {
+  padding-top: var(--space-7);
+  padding-bottom: var(--space-7);
+  --bleed: var(--field);
+  color: var(--on-field);
+}
+.week-band :deep(.module-section__title) {
+  font-family: var(--f-b);
+  font-stretch: 100%;
+  font-weight: 600;
+  font-size: var(--fs-body);
+  letter-spacing: 0;
+  color: var(--on-field-soft);
+}
+.week-band :deep(.module-section__head) {
+  margin-bottom: var(--space-3);
+}
+.week-band :deep(.fresh),
 .note {
   font-family: var(--f-b);
   font-size: var(--fs-meta);
-  color: var(--muted);
+  color: var(--on-field-soft);
 }
 .week {
-  max-width: 40ch;
+  max-width: 24ch;
   margin: 0;
   font-family: var(--f-d);
-  font-weight: 600;
-  font-size: var(--fs-h2);
-  line-height: 1.4;
-  color: var(--ink);
-  text-wrap: pretty;
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: clamp(1.875rem, 1rem + 3.6vw, 4rem);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--on-field);
+  text-wrap: balance;
   overflow-wrap: break-word;
   hyphens: auto;
 }
 .week-tail {
-  max-width: 40ch;
-  margin: var(--space-3) 0 0;
-  font-size: var(--fs-h3);
+  max-width: 48ch;
+  margin: var(--space-5) 0 0;
+  font-size: var(--fs-lede);
   line-height: 1.4;
-  color: var(--ink);
+  color: var(--on-field-soft);
 }
 .week-tail.alone {
   margin-top: 0;
-  font-size: var(--fs-h2);
   font-family: var(--f-d);
-  font-weight: 600;
-}
-@container (min-width: 560px) {
-  .week-tail .week-link {
-    white-space: nowrap;
-  }
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: var(--fs-section);
+  color: var(--on-field);
 }
 .week-link {
-  color: var(--ink-strong);
+  color: inherit;
   text-decoration: underline;
-  text-decoration-thickness: 0.06em;
-  text-underline-offset: 0.18em;
+  text-decoration-color: var(--on-field-soft);
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.16em;
+  transition: text-decoration-color var(--dur-fast) ease;
+}
+.week-tail .week-link {
+  color: var(--on-field);
 }
 .week-link:hover,
 .week-link:focus-visible {
+  text-decoration-color: var(--on-field);
   text-decoration-thickness: 0.12em;
+}
+.week-band :deep(:focus-visible) {
+  outline-color: var(--on-field);
 }
 </style>

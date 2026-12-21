@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { ClickAction, ResolvedModule } from "@lg/core";
+import { computed } from "vue";
 import { icons } from "../../lib/icons";
 import SmartLink from "../ui/SmartLink.vue";
 import { mdBold } from "../../lib/text";
 import { trackClick } from "../../lib/track";
 import AssetPicture from "../ui/AssetPicture.vue";
-import { computed } from "vue";
-import { usePresence } from "~/composables/usePresence";
+import OnAirPanel from "../ui/OnAirPanel.vue";
 import { useWave } from "~/composables/useWave";
 import { useT } from "~/composables/useT";
 
@@ -16,27 +16,10 @@ const props = defineProps<{
 
 const { t } = useT();
 
-// Live status comes from the server-filtered presence relay, so Show switches and
-// hidden activities are already applied. Only games and songs are surfaced here;
-// whatever the relay returns for other categories (episodes included) is ignored.
-const { view: presence } = usePresence(() => props.module.data.presenceEnabled);
-const liveParts = computed(() =>
-  (presence.value?.cards ?? []).flatMap((c) =>
-    c.category === "game" && c.title
-      ? [t("heroPlaying", { name: c.title })]
-      : c.category === "music" && c.title
-        ? [t("heroListening", { name: c.title })]
-        : [],
-  ),
-);
-const liveText = computed(() => {
-  if (liveParts.value.length) return t("heroRightNow", { parts: liveParts.value.join(", ") });
-  const last = props.module.data.lastActivity;
-  if (!last) return "";
-  return t(last.kind === "game" ? "heroLastPlayed" : "heroLastListened", {
-    name: last.name,
-    age: last.relative,
-  });
+// The panel needs something to say: live presence that may arrive, or history.
+const hasPanel = computed(() => {
+  const o = props.module.data.onAir;
+  return props.module.data.presenceEnabled || Boolean(o.game || o.track || o.heat.length);
 });
 
 const { count: waves, waved, wave } = useWave(props.module.data.waves);
@@ -52,59 +35,84 @@ const onLink = (l: { href: string; primary?: boolean }) => trackClick(heroAction
 
 <template>
   <!-- A plain root without the ModuleSection shell: the hero is the top of the page and takes no section margin. -->
-  <section :id="module.id" class="hero">
-    <div class="title">
-      <AssetPicture v-if="module.data.avatar" :view="module.data.avatar" class="avatar" loading="eager" />
-      <h1>{{ module.data.headline.before }}{{ module.data.headline.highlight }}{{ module.data.headline.after }}</h1>
-    </div>
-    <p v-if="module.data.presenceEnabled && liveText" class="status" aria-live="polite">
-      <span class="dot" :class="{ on: liveParts.length > 0 }" />
-      <span class="status-text">{{ liveText }}</span>
-    </p>
-    <p class="lede" v-html="mdBold(module.data.lede)" />
-    <div class="links">
-      <SmartLink
-        v-for="l in module.data.links"
-        :key="l.id"
-        :class="l.primary ? 'btn btn-primary' : 'quiet'"
-        :href="l.href"
-        @click="onLink(l)"
-      >
-        <template v-if="l.primary"
-          ><span v-if="l.iconSvg" class="lico" v-html="l.iconSvg" /><span
-            v-else-if="l.icon"
-            v-html="icons[l.icon]"
-          />{{ l.label }}</template
+  <section :id="module.id" class="hero" :class="{ 'has-panel': hasPanel }">
+    <div class="say">
+      <AssetPicture v-if="module.data.avatar" :view="module.data.avatar" class="avatar enter" loading="eager" />
+      <h1 class="enter">
+        {{ module.data.headline.before }}<span class="hl">{{ module.data.headline.highlight }}</span
+        >{{ module.data.headline.after }}
+      </h1>
+      <p class="lede enter" style="--i: 1" v-html="mdBold(module.data.lede)" />
+      <div class="hero-links enter" style="--i: 2">
+        <SmartLink
+          v-for="l in module.data.links"
+          :key="l.id"
+          :class="l.primary ? 'btn btn-primary' : 'quiet'"
+          :href="l.href"
+          @click="onLink(l)"
         >
-        <template v-else>{{ l.label }}</template>
-      </SmartLink>
-      <button type="button" class="wave" :disabled="waved" :aria-label="t('waveLabel')" @click="wave">
-        {{ waved ? t("waveDone") : t("waveButton") }}
-        <span v-if="waves > 0" class="wave-count">{{ waves }}</span>
-      </button>
+          <template v-if="l.primary"
+            ><span v-if="l.iconSvg" class="lico" v-html="l.iconSvg" /><span
+              v-else-if="l.icon"
+              v-html="icons[l.icon]"
+            />{{ l.label }}</template
+          >
+          <template v-else>{{ l.label }}</template>
+        </SmartLink>
+        <button type="button" class="wave" :disabled="waved" :aria-label="t('waveLabel')" @click="wave">
+          {{ waved ? t("waveDone") : t("waveButton") }}
+          <span v-if="waves > 0" class="wave-count">{{ waves }}</span>
+        </button>
+      </div>
     </div>
+    <OnAirPanel
+      v-if="hasPanel"
+      class="panel-slot enter"
+      style="--i: 3"
+      :on-air="module.data.onAir"
+      :enabled="module.data.presenceEnabled"
+      :handle="module.data.onAir.handle"
+    />
   </section>
 </template>
 
 <style scoped>
 .hero {
-  padding-top: var(--space-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-7);
+  padding-top: var(--space-5);
 }
-.title {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-5);
-  margin: 0 0 var(--space-5);
+@media (min-width: 960px) {
+  .hero.has-panel {
+    grid-template-columns: minmax(0, 1.08fr) minmax(24rem, 0.92fr);
+    gap: var(--space-8);
+    align-items: center;
+    min-height: min(74svh, 700px);
+  }
 }
-.title h1 {
-  margin: 0;
+.say {
   min-width: 0;
-  max-width: 16ch;
-  flex: 1 1 14ch;
+}
+.panel-slot {
+  width: 100%;
+  max-width: 34rem;
+  justify-self: end;
+}
+@media (max-width: 959px) {
+  .panel-slot {
+    max-width: none;
+  }
+}
+@media (max-width: 560px) {
+  .hero-links .btn-primary {
+    flex: 1 0 100%;
+    justify-content: center;
+  }
 }
 .avatar {
-  flex: none;
+  display: block;
+  margin-bottom: var(--space-5);
 }
 .avatar :deep(img) {
   display: block;
@@ -113,42 +121,56 @@ const onLink = (l: { href: string; primary?: boolean }) => trackClick(heroAction
   border-radius: var(--r-round);
   object-fit: cover;
 }
+h1 {
+  margin: 0 0 var(--space-5);
+  font-size: var(--fs-poster);
+  font-stretch: 68%;
+  line-height: 0.92;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.hl {
+  display: block;
+  color: var(--live-ink);
+}
 .lede {
-  max-width: 40ch;
+  max-width: 38ch;
   margin: 0;
-  font-size: var(--fs-h2);
-  line-height: 1.4;
+  font-size: var(--fs-lede);
+  line-height: 1.45;
   color: var(--ink);
 }
 .lede :deep(b) {
-  font-weight: inherit;
-  color: inherit;
-}
-.status {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-3);
-  margin: 0 0 var(--space-4);
-  font-size: var(--fs-h3);
-  line-height: 1.3;
+  font-weight: 600;
   color: var(--ink-strong);
 }
-.status .dot {
-  margin-top: 0.5em;
-  width: 11px;
-  height: 11px;
-  border-radius: var(--r-round);
-  background: var(--muted);
+.hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  margin-top: var(--space-6);
 }
-.status .dot.on {
-  background: var(--live-ink);
-  box-shadow: var(--glow-live);
-  animation: pulse var(--dur-pulse) ease-in-out infinite;
+.hero-links .btn {
+  margin-bottom: 0;
 }
-.status-text {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: var(--space-1) 0;
+  font-weight: 600;
+  color: var(--ink-strong);
+  text-decoration: underline;
+  text-decoration-color: var(--live);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+  transition: color var(--dur-fast) ease;
+}
+.quiet:hover {
+  color: var(--live-ink);
 }
 .wave {
   display: inline-flex;
@@ -163,13 +185,9 @@ const onLink = (l: { href: string; primary?: boolean }) => trackClick(heroAction
   border: 1px solid var(--line-control);
   border-radius: var(--r-2);
   cursor: pointer;
-}
-@media (pointer: coarse) {
-  .wave {
-    min-height: 44px;
-    min-width: 44px;
-    justify-content: center;
-  }
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease;
 }
 .wave:hover:not(:disabled) {
   color: var(--ink-strong);
@@ -184,35 +202,14 @@ const onLink = (l: { href: string; primary?: boolean }) => trackClick(heroAction
   font-family: var(--f-m);
   color: var(--ink);
 }
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-5);
-  margin-top: var(--space-5);
-}
-.quiet {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: var(--space-1) 0;
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.25em;
-}
-.quiet:hover {
-  color: var(--ink-strong);
-  text-decoration-thickness: 2px;
-}
 @media (pointer: coarse) {
-  .quiet {
+  .quiet,
+  .wave {
     min-height: 44px;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .status .dot.on {
-    animation: none;
+  .wave {
+    min-width: 44px;
+    justify-content: center;
   }
 }
 </style>

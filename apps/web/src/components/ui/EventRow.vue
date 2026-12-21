@@ -58,7 +58,7 @@ defineProps<{ event: EventView }>();
   min-width: 0;
 }
 .et {
-  font-size: var(--fs-small);
+  font-size: var(--fs-body);
   color: var(--ink);
   overflow-wrap: anywhere;
 }

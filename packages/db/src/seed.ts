@@ -42,13 +42,13 @@ const SEED: Omit<SiteContent, "projects" | "hobbies" | "links" | "now"> = {
     role: l("web developer", "Webentwickler"),
   },
   headline: {
-    before: l("I build websites. After hours I ", "Ich baue Websites. Nach Feierabend "),
-    highlight: l("tinker", "bastle"),
-    after: l(".", " ich."),
+    before: l("I build websites. ", "Ich baue Websites. "),
+    highlight: l("This one runs itself.", "Die hier pflegt sich selbst."),
+    after: l("", ""),
   },
   lede: l(
-    "I'm a full-time web developer in Germany. Outside work I build plant sensors, LED strips and a home lab.",
-    "Ich bin Webentwickler in Vollzeit. Nach der Arbeit baue ich Pflanzensensoren, LED-Streifen und ein Home Lab.",
+    "I'm Domenic, a full-time web developer in Germany. What I code, play and listen to shows up here on its own. Plant sensors, LED strips and a home lab are in there too.",
+    "Ich bin Domenic, Webentwickler in Vollzeit. Was ich programmiere, spiele und höre, landet hier von selbst. Pflanzensensoren, LED-Streifen und ein Home Lab sind auch dabei.",
   ),
   status: { verb: l("building", "baue"), now: l("plantcare-tracker", "plantcare-tracker") },
   bio: [

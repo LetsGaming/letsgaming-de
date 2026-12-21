@@ -57,12 +57,11 @@ export interface PublicFileCheck {
   path: string;
   text: string;
   monoMax: number;
-  accentMax: number;
   allowArrow: boolean;
 }
 
-/** The ratchet allowlists live in `lint-design.ts`; a count above the allowance is a violation. */
-export const checkPublicFile = ({ path, text, monoMax, accentMax, allowArrow }: PublicFileCheck): Violation[] => {
+/** The mono allowlist lives in `lint-design.ts`; a count above the allowance is a violation. */
+export const checkPublicFile = ({ path, text, monoMax, allowArrow }: PublicFileCheck): Violation[] => {
   const out: Violation[] = [];
   const lines = text.split("\n");
   const isStyleHost = /\.(css|vue)$/.test(path);
@@ -82,6 +81,9 @@ export const checkPublicFile = ({ path, text, monoMax, accentMax, allowArrow }: 
       out.push({ line: n, rule: "uppercase", text: "uppercase labels are a template tell; use sentence case" });
     }
     const spacing = /letter-spacing:\s*(-?[0-9.]+)/.exec(code);
+    if (isStyleHost && /(linear|radial|conic)-gradient\(/.test(code)) {
+      out.push({ line: n, rule: "gradient", text: "a raw gradient; light comes from the tokens (--light-falloff, --field), so it stays in one or two places" });
+    }
     if (isStyleHost && spacing && Number(spacing[1]) > 0) {
       out.push({ line: n, rule: "letter-spacing", text: "positive letter-spacing is for uppercase labels, which are not used" });
     }
@@ -93,14 +95,6 @@ export const checkPublicFile = ({ path, text, monoMax, accentMax, allowArrow }: 
       line: 0,
       rule: "mono",
       text: `${mono} uses of the mono face, allowance ${monoMax}. Mono is for synced numbers and timestamps; add the file to MONO_MAX in lint-design.ts only for a number.`,
-    });
-  }
-  const accent = lines.filter((l) => !isCommentLine(l) && /var\(--live(-ink|-solid)?\)/.test(l)).length;
-  if (accent > accentMax) {
-    out.push({
-      line: 0,
-      rule: "accent",
-      text: `${accent} uses of the accent, allowance ${accentMax}. The accent is for live data, the one primary action and the focus ring; add the file to ACCENT_MAX in lint-design.ts only for one of those.`,
     });
   }
   return out;

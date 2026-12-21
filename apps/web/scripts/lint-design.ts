@@ -8,9 +8,9 @@
  * accent on a chart ramp) while every other gate was green. Same idea as
  * `lint-tokens.ts`: a check the build runs, not discipline.
  *
- * Two of the rules are ratchets. Mono and accent uses are counted per file;
- * a file may stay at its allowance and may never exceed it. Raising an
- * allowance is a visible, reviewable edit to this file.
+ * Mono is a ratchet: uses are counted per file, a file may stay at its
+ * allowance and may never exceed it. Raising an allowance is a visible,
+ * reviewable edit to this file. Gradients are written once, as tokens.
  *
  * Comment dashes are checked by `lint-dashes.ts`, which runs after this.
  */
@@ -44,19 +44,6 @@ const MONO_MAX: Record<string, number> = {
   "apps/web/src/error.vue": 1, // the status code
 };
 
-/**
- * Files allowed to use the accent, and how many times. The accent means "now":
- * live data, the one primary action, the focus ring.
- */
-const ACCENT_MAX: Record<string, number> = {
-  "apps/web/src/components/presence/PresenceWidget.vue": 1, // live game activity
-  "apps/web/src/components/sections/HeroSection.vue": 2, // live presence dot
-  "apps/web/src/components/ui/CardHeader.vue": 1, // is-live note variant
-  "apps/web/src/components/ui/HeatGrid.vue": 1, // keyboard focus ring
-  "apps/web/src/styles/app.css": 2, // primary button, focus ring
-  "apps/web/src/error.vue": 1, // the one primary button
-};
-
 /** The legal text writes a menu path with an arrow. It is the owner's wording. */
 const ARROW_ALLOWED = new Set(["apps/web/src/pages/datenschutz.vue"]);
 
@@ -83,7 +70,6 @@ for (const file of files) {
     path,
     text: readFileSync(file, "utf8"),
     monoMax: MONO_MAX[path] ?? 0,
-    accentMax: ACCENT_MAX[path] ?? 0,
     allowArrow: ARROW_ALLOWED.has(path),
   });
   for (const v of found) failures.push(`${path}${v.line ? `:${v.line}` : ""}  [${v.rule}] ${v.text}`);

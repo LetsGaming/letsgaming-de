@@ -53,6 +53,10 @@ watch(
   object-fit: cover;
   border-radius: var(--r-2);
   background: var(--surf-2);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.at:hover .at-art {
+  transform: scale(1.02);
 }
 .at--wide .at-art {
   aspect-ratio: 16 / 10;

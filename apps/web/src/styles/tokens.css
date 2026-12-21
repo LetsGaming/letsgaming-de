@@ -104,6 +104,36 @@
 
   --track: var(--surf-2);
 
+  /* The colour field: one full-width violet band per page. Same value in both
+     themes; white on it is 8.9:1, --on-field-soft 6.54:1. */
+  --field: #6424a8;
+  --on-field: #fff;
+  --on-field-soft: #e6d6ff;
+
+  /* The screen: the on-air panel. It is dark in both themes, a lit screen in the
+     room, so its tokens do not change with the theme. Ink on --screen 15.46:1,
+     muted 9.1:1 (7.94:1 on --screen-2), live ink 10.04:1, control line 4.54:1. */
+  --screen: #1d0d33;
+  --screen-2: #2b1848;
+  --screen-line: #5a4384;
+  --screen-control: #8b74b4;
+  --screen-ink: #f1eafb;
+  --screen-muted: #c2b0dc;
+  --screen-live: #c08eff;
+  --screen-live-ink: #d2b3fe;
+  --screen-heat-0: #2d1b47;
+  --screen-heat-1: #4a2f73;
+  --screen-heat-2: #6a42a3;
+  --screen-heat-3: #8a5bd0;
+  --screen-heat-4: #a97bf0;
+  --screen-lit: #e2c8ff;
+  --glow-lit: 0 0 12px 2px rgba(192, 142, 255, 0.7);
+
+  /* Light from the shelf: the only gradient. Used on the screen and on the page
+     top, nowhere else. Components reference the token, never a raw gradient. */
+  --light-falloff: radial-gradient(120% 85% at 88% -10%, rgba(192, 142, 255, 0.26), rgba(192, 142, 255, 0) 62%);
+  --light-page: radial-gradient(90% 60% at 80% -20%, rgba(131, 58, 201, 0.34), rgba(131, 58, 201, 0) 70%);
+
   /* Discord's own status colours. Imported, like everything else that isn't the
      accent: these are Discord's brand, and a visitor already knows what green
      means there. A blanket rename flattened all three to white, which made the
@@ -150,6 +180,12 @@
   --fs-h1: clamp(2.25rem, 1.5rem + 3vw, 3.25rem);
   --fs-display: clamp(2.5rem, 1.6rem + 4vw, 4.25rem);
   --fs-figure: clamp(2rem, 1.4rem + 2.5vw, 3rem);
+  /* Poster scale: the Home statement and one figure per page. */
+  --fs-poster: clamp(3rem, 1.1rem + 7.4vw, 7.25rem);
+  --fs-figure-xl: clamp(3.25rem, 2rem + 5.2vw, 6rem);
+  --fs-lede: clamp(1.1875rem, 1.05rem + 0.5vw, 1.4375rem);
+  --fs-section: clamp(1.75rem, 1.25rem + 2.1vw, 2.875rem);
+  --fs-brand: 1.5rem;
   /* The CMS keeps its own --fs-micro (11px) in the .cms block below. */
 
   /* ── Motion. Communicates state change, directs attention, or expresses
@@ -160,6 +196,20 @@
   --dur-press: 100ms;
   --dur-pulse: 2.4s;
   --ease-out: cubic-bezier(0.2, 0.8, 0.25, 1);
+  /* The page entrance: once per load, staggered by --stagger per block. */
+  --dur-enter: 560ms;
+  --stagger: 70ms;
+  /* The block's place in the entrance order; a block sets its own. */
+  --i: 0;
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-lit: 3.2s;
+
+  /* Page widths. --w-page is the shell; --w-read is a reading column. */
+  --w-page: 1240px;
+  --w-read: 66ch;
+  --pad-page: clamp(var(--space-4), 4.5vw, var(--space-7));
+  /* The colour of a full-bleed band; the band sets it. */
+  --bleed: transparent;
 
   /* ── Spacing (2px grid). Unchanged from the prototype: the values were already
      the ones in use, and spacing doesn't differ between themes. */
@@ -204,7 +254,7 @@
 
   --ink: #2c1e3e;
   --ink-strong: #1b0f28;
-  --muted: #63507e;
+  --muted: #5b4876;
 
   --live: #7d33c2; /* white on it: 7.21:1 */
   --live-solid: var(--live);
@@ -221,21 +271,23 @@
      text, and both are now checked against --surf-0 through --surf-3. */
   --danger: #af2b25; /* 6.10:1 on --surf-0 */
   --danger-ink: #9c1f18; /* 7.09:1 on --surf-0: error text, so it gets the margin */
-  --delta-up: #036f4f;
+  --delta-up: #02664a;
   --delta-down: #9c1f18;
 
   --glow-live: 0 0 9px 1px rgba(125, 51, 194, 0.4);
 
   /* Light inverts the elevation model: a light page has room to cast a shadow,
      so lift is a shadow again and the surfaces stay close together. */
-  --surf-0: #f5effe;
-  --surf-1: #fcfaff;
-  --surf-2: #fefdff;
-  --surf-3: #ede5fb;
+  --surf-0: #f1e9fc;
+  --surf-1: #faf6ff;
+  --surf-2: #ffffff;
+  --surf-3: #e3d6f8;
 
-  --line-1: #ded6ec;
-  --line-2: #c3b7d6;
-  --line-control: #8975a5;
+  --line-1: #d5c8ea;
+  --line-2: #b9a8d3;
+  --line-control: #806c9d;
+
+  --light-page: radial-gradient(90% 60% at 80% -20%, rgba(125, 51, 194, 0.2), rgba(125, 51, 194, 0) 70%);
 
   --ghost-shadow: #a497b9;
   /* Cards rest on --line-1 alone. Only things that float cast a shadow. */
@@ -251,6 +303,20 @@
   --track: var(--line-1);
 
   color-scheme: light;
+}
+
+/* The CMS keeps the light surfaces it was built on. The public light theme was
+   retuned for the redesign; the admin surface was not part of that work. */
+[data-theme="light"] .cms {
+  --muted: #63507e;
+  --surf-0: #f5effe;
+  --surf-1: #fcfaff;
+  --surf-2: #fefdff;
+  --surf-3: #ede5fb;
+  --line-1: #ded6ec;
+  --line-2: #c3b7d6;
+  --line-control: #8975a5;
+  --delta-up: #036f4f;
 }
 
 /* The CMS root. Fourteen panels, an asset library and a chart on a desktop,

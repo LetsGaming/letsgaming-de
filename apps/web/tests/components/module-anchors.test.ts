@@ -36,6 +36,7 @@ const view = (): SiteView => ({
         links: [{ id: "gh", label: "GitHub", href: "https://github.com/x", primary: false }],
         presenceEnabled: false,
         waves: 0,
+        onAir: { heat: [], timeZone: "Europe/Berlin", handle: "LetsGaming", moreHref: "/life" },
       },
     },
     now: { id: "now", kind: "now", data: { heading: "Right now", items: [] } },

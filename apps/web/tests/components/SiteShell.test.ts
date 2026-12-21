@@ -42,6 +42,7 @@ const site = {
 				],
 				presenceEnabled: false,
 				waves: 0,
+				onAir: { heat: [], timeZone: "Europe/Berlin", handle: "LetsGaming", moreHref: "/life" },
 			},
 		},
 		activity: {
@@ -164,7 +165,7 @@ describe("public site islands (SiteChrome + SitePanels)", () => {
 		expect(about?.attributes("aria-current")).toBeUndefined();
 	});
 
-	it("renders only the current area — the others aren't in the HTML at all", () => {
+	it("renders only the current area: the others aren't in the HTML at all", () => {
 		const wrapper = mount(Shell, { props: { site, area: "home" } });
 		expect(wrapper.text()).toContain("Hi, I build");
 		// Previously every area was SSR'd and the inactive ones hidden with

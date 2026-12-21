@@ -185,7 +185,7 @@ test("week: German keeps its own word order and number format", () => {
   const text = sentence({ source: { github, wakapi }, playHistory, freshness: freshInput(), locale: "de" });
   assert.equal(
     text,
-    "Ich habe 28,3 Stunden (46 % TypeScript) programmiert und 2 Stunden gespielt. Push nach plantcare-tracker, vor 2 T.",
+    `Ich habe 28,3 Stunden (46${String.fromCharCode(160)}% TypeScript) programmiert und 2 Stunden gespielt. Push nach plantcare-tracker, vor 2 T.`,
   );
 });
 
@@ -268,4 +268,59 @@ test("recent: the newest events first, at most four, with the GitHub freshness s
   const stale = recent({ source: { github }, freshness: freshInput({ github: 300 }) });
   assert.equal(stale?.freshness?.state, "stale");
   assert.equal(recent(), undefined);
+});
+
+test("hero: the on-air panel gets the last game and track with art, and the play grid", () => {
+  const data = hero({
+    recentActivity: {
+      games: [{ name: "Minecraft", at: hoursAgo(2) }],
+      track: { name: "Some Song", at: hoursAgo(5) },
+    },
+    gameMeta: new Map([["minecraft", { coverUrl: "https://img.example/mc.jpg" }]]),
+    musicHistory: {
+      topSongs: [{ name: "Some Song", minutes: 3, plays: 1, by: "Some Band", artUrl: "https://img.example/s.jpg" }],
+      topArtists: [],
+      topAlbums: [],
+      ledger: [],
+      trackCount: 1,
+      artistCount: 1,
+      timeZone: "Europe/Berlin",
+    },
+    playHistory: {
+      ledger: [],
+      heat: [{ weekday: 2, hour: 20, minutes: 90 }],
+      timeZone: "Europe/Berlin",
+    },
+  }).onAir;
+  assert.deepEqual(data.game, { name: "Minecraft", relative: "2h", coverUrl: "https://img.example/mc.jpg" });
+  assert.deepEqual(data.track, {
+    name: "Some Song",
+    relative: "5h",
+    by: "Some Band",
+    artUrl: "https://img.example/s.jpg",
+  });
+  assert.deepEqual(data.heat, [{ weekday: 2, hour: 20, minutes: 90 }]);
+  assert.equal(data.timeZone, "Europe/Berlin");
+});
+
+test("hero: the on-air panel leaves out what the Show switches hide", () => {
+  const data = hero({
+    recentActivity: {
+      games: [{ name: "Minecraft", at: hoursAgo(2) }],
+      track: { name: "Some Song", at: hoursAgo(5) },
+    },
+    playHistory: { ledger: [], heat: [{ weekday: 2, hour: 20, minutes: 90 }], timeZone: "Europe/Berlin" },
+    content: content({ presence: { show: ["music"], hidden: [] } as SiteContent["presence"] }),
+  }).onAir;
+  assert.equal(data.game, undefined);
+  assert.deepEqual(data.heat, []);
+  assert.equal(data.track?.name, "Some Song");
+  assert.equal(data.track?.artUrl, undefined);
+});
+
+test("hero: with no history the on-air panel is empty and says so by shape", () => {
+  const data = hero().onAir;
+  assert.equal(data.game, undefined);
+  assert.equal(data.track, undefined);
+  assert.deepEqual(data.heat, []);
 });

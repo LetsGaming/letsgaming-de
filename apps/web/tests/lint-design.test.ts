@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkPublicFile, dashLines, fixComments } from "../scripts/design-rules";
 
 const DASH = String.fromCharCode(0x2014);
-const base = { path: "apps/web/src/x.vue", monoMax: 0, accentMax: 0, allowArrow: false };
+const base = { path: "apps/web/src/x.vue", monoMax: 0, allowArrow: false };
 
 describe("design rules", () => {
   it("flags a middle dot, an arrow, an uppercase label and positive letter-spacing", () => {
@@ -21,11 +21,17 @@ describe("design rules", () => {
     expect(checkPublicFile({ ...base, text })).toEqual([]);
   });
 
-  it("holds mono and accent uses to the per-file allowance", () => {
+  it("holds mono uses to the per-file allowance and leaves the accent free", () => {
     const text = [".a { font-family: var(--f-m); }", ".b { color: var(--live-ink); }"].join("\n");
     const rules = checkPublicFile({ ...base, text }).map((v) => v.rule);
-    expect(rules).toEqual(["mono", "accent"]);
-    expect(checkPublicFile({ ...base, text, monoMax: 1, accentMax: 1 })).toEqual([]);
+    expect(rules).toEqual(["mono"]);
+    expect(checkPublicFile({ ...base, text, monoMax: 1 })).toEqual([]);
+  });
+
+  it("flags a raw gradient and allows one that comes from a token", () => {
+    const raw = ".a { background: radial-gradient(circle, red, blue); }";
+    expect(checkPublicFile({ ...base, text: raw }).map((v) => v.rule)).toEqual(["gradient"]);
+    expect(checkPublicFile({ ...base, text: ".a { background: var(--light-falloff); }" })).toEqual([]);
   });
 
   it("allows an arrow in an allowlisted file", () => {
