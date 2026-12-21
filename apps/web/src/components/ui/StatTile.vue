@@ -17,6 +17,8 @@ interface Props {
   unit?: string;
   /** `hero` is the one figure a section leads with; `small` is a supporting figure beside it. */
   size?: "figure" | "display" | "hero" | "small";
+  /** Keep the label for assistive technology only, when the section heading already says it. */
+  labelHidden?: boolean;
 }
 withDefaults(defineProps<Props>(), { size: "figure" });
 const emit = defineEmits<{ select: [] }>();
@@ -34,7 +36,7 @@ const emit = defineEmits<{ select: [] }>();
     <span class="st-n">
       <slot name="value">{{ value }}<small v-if="unit">{{ unit }}</small></slot>
     </span>
-    <span class="st-l">{{ label }}</span>
+    <span class="st-l" :class="{ 'visually-hidden': labelHidden }">{{ label }}</span>
   </component>
 </template>
 

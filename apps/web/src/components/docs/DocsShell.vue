@@ -49,7 +49,7 @@ onMounted(() => {
 
     <aside ref="navEl" class="doc-nav" :class="{ open }" id="doc-nav" aria-label="Documentation">
       <div class="doc-navhead">
-        <SmartLink class="doc-home" href="/">← letsgaming.de</SmartLink>
+        <SmartLink class="doc-home" href="/">letsgaming.de</SmartLink>
         <button class="burger doc-close" type="button" aria-label="Close docs menu" @click="open = false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>

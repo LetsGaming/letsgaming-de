@@ -232,7 +232,7 @@ const hasData = computed(() => d.value.ledger.length > 0 || games.value.length >
     <template v-else>
       <div class="pt-top">
         <div class="pt-stats">
-          <StatTile size="hero" :label='t("timePlayed")'>
+          <StatTile size="hero" :label='t("timePlayed")' label-hidden>
             <template #value><Duration :minutes="d.totalMinutes" /></template>
           </StatTile>
           <StatTile size="small" :value="gameCount" :label='plural("game", gameCount)' />

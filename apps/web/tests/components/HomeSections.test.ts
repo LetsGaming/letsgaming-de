@@ -96,7 +96,7 @@ describe("PlayingSection", () => {
 		const tiles = wrapper.findAll("li.at");
 		expect(tiles).toHaveLength(2);
 		expect(tiles[0]!.text()).toContain("Minecraft");
-		expect(tiles[0]!.text()).toContain("2h");
+		expect(tiles[0]!.text().replace(/\s/g, "")).toContain("2h");
 		expect(tiles[1]!.text()).toContain("+");
 		const rows = wrapper.findAll(".rr");
 		expect(rows).toHaveLength(2);

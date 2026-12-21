@@ -85,7 +85,7 @@ const rows = computed(() => {
 .wg-days {
   display: grid;
   grid-template-rows: repeat(7, 1fr);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1;
   color: var(--screen-muted);
 }
@@ -137,7 +137,7 @@ const rows = computed(() => {
   display: flex;
   justify-content: space-between;
   margin-top: var(--space-1);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   color: var(--screen-muted);
 }
@@ -148,7 +148,7 @@ const rows = computed(() => {
   justify-content: flex-end;
   gap: var(--space-2);
   margin: 0;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--screen-muted);
 }
 .wg-key i {
