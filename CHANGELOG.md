@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.2.1
 
 - **Opting out covers the whole visit.** Turning the statistics off now also drops the visit
   in progress, so pages you saw just before are not counted. Other open tabs stop reporting
