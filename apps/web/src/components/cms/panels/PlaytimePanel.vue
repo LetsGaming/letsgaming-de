@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useCmsContext } from "../../../composables/cmsContext";
+import ArtOverrides from "../ArtOverrides.vue";
 import ListSettings from "../ListSettings.vue";
 
 const {
@@ -24,5 +25,6 @@ const {
         cap-detail="Applied in the view to the top-games list and to each day's breakdown. The 'games played' headline is a separate count and is not affected."
       />
     </div>
+    <ArtOverrides :kinds="['game']" />
   </section>
 </template>

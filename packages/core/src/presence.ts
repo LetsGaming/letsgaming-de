@@ -290,6 +290,7 @@ export function normalizePresence(
   data: LanyardData,
   show: readonly PresenceCategory[],
   hidden: readonly string[] = [],
+  art: ArtOverrideMaps = emptyArtOverrides(),
 ): PresenceView {
   const allow = new Set(show);
   const isDropped = (name: string) => isHidden(name, hidden as string[]);
@@ -308,11 +309,14 @@ export function normalizePresence(
     const category: PresenceCategory = kind === "episode" ? "podcast" : "music";
     if (allow.has(category) && !isDropped(data.spotify.song)) {
       const subtitle = [data.spotify.artist?.trim(), data.spotify.album].filter(Boolean).join(" · ");
+      const image =
+        (category === "music" ? liveMusicArt(art, data.spotify.song, data.spotify.artist) : undefined) ??
+        data.spotify.album_art_url;
       cards.push({
         category,
         title: data.spotify.song,
         ...(subtitle ? { subtitle } : {}),
-        ...(data.spotify.album_art_url ? { image: data.spotify.album_art_url } : {}),
+        ...(image ? { image } : {}),
       });
     }
   }
@@ -332,16 +336,25 @@ export function normalizePresence(
     // keeps it (a stream, a show, an app) out of the live widget.
     if (isDropped(a.name)) continue;
 
+    const image = (category === "game" ? art.game.get(gameMetaKey(a.name)) : undefined) ?? assetUrl(a);
     cards.push({
       category,
       title: a.name,
       ...(a.details || a.state ? { subtitle: [a.details, a.state].filter(Boolean).join(", ") } : {}),
-      ...(assetUrl(a) ? { image: assetUrl(a) } : {}),
+      ...(image ? { image } : {}),
       ...(a.timestamps?.start ? { since: a.timestamps.start } : {}),
     });
   }
 
   return { status, ...(avatar ? { avatar } : {}), cards };
+}
+
+/** The chosen image for the track playing now: the song's own, else the first artist's. */
+function liveMusicArt(art: ArtOverrideMaps, song: string, artist: string | null): string | undefined {
+  const own = art.song.get(artOverrideKey("song", song, artist ?? ""));
+  if (own) return own;
+  const first = splitArtists(artist ?? "")[0];
+  return first ? art.artist.get(artOverrideKey("artist", first)) : undefined;
 }
 
 
@@ -478,6 +491,39 @@ export interface GameMeta {
  *  regardless of the casing/spacing Discord happened to report. */
 export function gameMetaKey(name: string): string {
   return name.trim().toLowerCase();
+}
+
+// ── image overrides ──────────────────────────────────────────────────────────
+
+export const ART_OVERRIDE_KINDS = ["game", "song", "artist"] as const;
+export type ArtOverrideKind = (typeof ART_OVERRIDE_KINDS)[number];
+
+/** Image URL per {@link artOverrideKey}, one map per kind. */
+export type ArtOverrideMaps = Record<ArtOverrideKind, Map<string, string>>;
+
+export function emptyArtOverrides(): ArtOverrideMaps {
+  return { game: new Map(), song: new Map(), artist: new Map() };
+}
+
+/** The lookup key of an override. A song needs its artist: titles repeat across
+ *  artists. Game and artist keys match {@link gameMetaKey} and the music store's
+ *  `artist_key`. */
+export function artOverrideKey(kind: ArtOverrideKind, name: string, by?: string): string {
+  const key = gameMetaKey(name);
+  return kind === "song" ? `${key}\n${gameMetaKey(by ?? "")}` : key;
+}
+
+/** Put the chosen image on the rows that have one. A song row names its artist in
+ *  `by` (Listening) or `detail` (Wrapped). */
+export function applyMusicArt<T extends { name: string; by?: string; detail?: string; artUrl?: string }>(
+  rows: readonly T[],
+  kind: "song" | "artist",
+  maps: ArtOverrideMaps,
+): T[] {
+  return rows.map((row) => {
+    const artUrl = maps[kind].get(artOverrideKey(kind, row.name, row.by ?? row.detail));
+    return artUrl ? { ...row, artUrl } : row;
+  });
 }
 
 /**

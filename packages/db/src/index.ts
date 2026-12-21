@@ -19,6 +19,7 @@ import { wrappedRepo, type WrappedRepo } from "./wrapped-repo.js";
 import { sessionsRepo } from "./sessions-repo.js";
 import { gameMetaRepo } from "./game-meta-repo.js";
 import { reactionsRepo } from "./reactions-repo.js";
+import { artOverridesRepo, type ArtOverridesRepo } from "./art-overrides-repo.js";
 import { iaRepo, type IaRepo } from "./ia-repo.js";
 import { sourceRepo, type SourceRepo } from "./source-repo.js";
 import { syncStatusRepo, type SyncStatusRepo } from "./sync-status-repo.js";
@@ -35,6 +36,7 @@ export * from "./analytics-repo.js";
 export * from "./analytics-rollup-repo.js";
 export * from "./assets-repo.js";
 export * from "./guestbook-repo.js";
+export * from "./art-overrides-repo.js";
 export * from "./seed.js";
 
 export type SessionsRepo = ReturnType<typeof sessionsRepo>;
@@ -55,6 +57,7 @@ export interface Store {
   wrapped: WrappedRepo;
   gameMeta: GameMetaRepo;
   reactions: ReactionsRepo;
+  artOverrides: ArtOverridesRepo;
   close(): void;
 }
 
@@ -94,19 +97,22 @@ export function openStoreReadonly(path: string): Store {
 /** Wire the repos over an already-open handle. Shared by both open modes so the
  *  read surface is identical whether the caller can write or not. */
 function storeFrom(db: ReturnType<typeof openDatabase>): Store {
+  const assets = assetsRepo(db);
+  const artOverrides = artOverridesRepo(db, assets);
   return {
     content: contentRepo(db),
     source: sourceRepo(db),
     syncStatus: syncStatusRepo(db),
     ia: iaRepo(db),
     analytics: analyticsRepo(db),
-    assets: assetsRepo(db),
+    assets,
     guestbook: guestbookRepo(db),
     sessions: sessionsRepo(db),
     music: musicRepo(db),
     wrapped: wrappedRepo(db),
-    gameMeta: gameMetaRepo(db),
+    gameMeta: gameMetaRepo(db, artOverrides),
     reactions: reactionsRepo(db),
+    artOverrides,
     close: () => db.close(),
   };
 }

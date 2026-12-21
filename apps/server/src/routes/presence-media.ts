@@ -279,6 +279,10 @@ export function registerPresenceMediaRoutes(
 				const coverUrl = store.gameMeta
 					.getAll()
 					.get(gameMetaKey(game))?.coverUrl;
+				if (coverUrl?.startsWith("/assets/")) {
+					// The owner's own image. Not cached: they may change it any time.
+					return reply.header("Cache-Control", "no-cache").redirect(coverUrl, 302);
+				}
 				if (coverUrl) {
 					if (await serveImage(reply, coverUrl)) return reply;
 				}

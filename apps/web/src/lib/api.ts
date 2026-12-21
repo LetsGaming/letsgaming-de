@@ -21,11 +21,13 @@ export const apiUrl = (path: string): string => `${apiBase}${path}`;
  * the server can fall back to a labelled tile when there's no usable image.
  * `theme: "dark"` asks for the dark version of an image that has one (GitHub's
  * generated repository card); anything else is ignored by the server.
- * Returns `undefined` when there's nothing to show.
+ * Returns `undefined` when there's nothing to show. An image from our own
+ * library needs no relay and is loaded directly.
  */
 export function presenceMediaUrl(opts: { url?: string; game?: string; theme?: "dark" }):
 	| string
 	| undefined {
+	if (opts.url?.startsWith("/assets/")) return apiUrl(opts.url);
 	const params = new URLSearchParams();
 	if (opts.url) params.set("u", opts.url);
 	if (opts.game) params.set("game", opts.game);

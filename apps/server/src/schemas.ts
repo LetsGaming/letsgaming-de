@@ -18,6 +18,7 @@ import {
   HREF_PATTERN,
   OPTIONAL_ASSET_REF_PATTERN,
   PRESENCE_CATEGORIES,
+  ART_OVERRIDE_KINDS,
   WRAPPED_BOUNDS,
   MUSIC_LIST_BOUNDS,
   LIST_DISPLAY_BOUNDS,
@@ -39,7 +40,25 @@ const localizedArray = { type: "array", items: localized } as const;
 // rule and one bug. They already disagreed on case-sensitivity.
 const href = { type: "string", pattern: HREF_PATTERN } as const;
 
+const artTarget = {
+  kind: { enum: ART_OVERRIDE_KINDS },
+  name: { type: "string", minLength: 1, maxLength: 300 },
+  by: { type: "string", maxLength: 500 },
+} as const;
+
 export const schemas = {
+  artOverrideTarget: {
+    type: "object",
+    required: ["kind", "name"],
+    properties: artTarget,
+    additionalProperties: false,
+  },
+  artOverride: {
+    type: "object",
+    required: ["kind", "name", "assetId"],
+    properties: { ...artTarget, assetId: { type: "string", pattern: "^[A-Za-z0-9_-]+$" } },
+    additionalProperties: false,
+  },
   localized,
 
   meta: {

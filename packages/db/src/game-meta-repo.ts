@@ -1,5 +1,6 @@
 import { gameMetaKey, type GameMeta } from "@lg/core";
 import type { DatabaseSync } from "node:sqlite";
+import type { ArtOverridesRepo } from "./art-overrides-repo.js";
 import { asText, mapRows, type Row } from "./row-mapper.js";
 
 /**
@@ -11,7 +12,7 @@ import { asText, mapRows, type Row } from "./row-mapper.js";
  * playtime rows. A row with NULL cover/genre is a real "resolved, nothing found"
  * answer: its presence is what keeps the sweep from re-querying that name.
  */
-export function gameMetaRepo(db: DatabaseSync) {
+export function gameMetaRepo(db: DatabaseSync, artOverrides: ArtOverridesRepo) {
   const upsert = db.prepare(`
     INSERT INTO game_metadata (name, cover_url, genre, resolved_at)
     VALUES (?, ?, ?, ?)
@@ -31,7 +32,8 @@ export function gameMetaRepo(db: DatabaseSync) {
 
   return {
     /** The whole cache as a Map, for the resolver. Keys are already normalized. A
-     *  Discord-resolved image fills in the cover for games RAWG has none for. */
+     *  Discord-resolved image fills in the cover for games RAWG has none for, and
+     *  an image the owner chose wins over both. */
     getAll(): Map<string, GameMeta> {
       const map = new Map<string, GameMeta>();
       for (const r of mapRows(db.prepare("SELECT name, cover_url, genre FROM game_metadata"), (row: Row) => ({
@@ -51,6 +53,9 @@ export function gameMetaRepo(db: DatabaseSync) {
         const existing = map.get(r.name);
         if (existing?.coverUrl) continue;
         map.set(r.name, { ...existing, coverUrl: r.imageUrl });
+      }
+      for (const [name, coverUrl] of artOverrides.urlMaps().game) {
+        map.set(name, { ...map.get(name), coverUrl });
       }
       return map;
     },

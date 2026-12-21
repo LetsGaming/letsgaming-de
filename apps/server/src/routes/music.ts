@@ -10,7 +10,7 @@
  * Spotify's, not the owner's own games.
  */
 
-import { capList, dayRowsFor, type MusicDayResponse } from "@lg/core";
+import { artOverrideKey, capList, dayRowsFor, type DayRow, type MusicDayResponse } from "@lg/core";
 import { isValidDay, resolveZone } from "./day-request.js";
 import type { Store } from "@lg/db";
 import type { FastifyInstance } from "fastify";
@@ -32,8 +32,14 @@ export function registerMusicRoutes(app: FastifyInstance, store: Store): void {
       const max = store.content.getMusic().maxCount;
       const tracks = store.music.dayBreakdown(day, zone);
       const minutes = tracks.reduce((sum, t) => sum + t.minutes, 0);
-      const songs = capList(dayRowsFor(tracks, "songs"), max);
-      const artists = capList(dayRowsFor(tracks, "artists"), max);
+      const art = store.artOverrides.urlMaps();
+      const withArt = (rows: DayRow[], kind: "song" | "artist") =>
+        rows.map((row) => {
+          const chosen = art[kind].get(artOverrideKey(kind, row.primary, row.secondary));
+          return chosen ? { ...row, art: chosen } : row;
+        });
+      const songs = capList(withArt(dayRowsFor(tracks, "songs"), "song"), max);
+      const artists = capList(withArt(dayRowsFor(tracks, "artists"), "artist"), max);
       return {
         day,
         minutes,

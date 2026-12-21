@@ -312,7 +312,11 @@ test("legacy analytics_daily rows become day rollups without double counting hou
 
 test("0021 migrates up, down and up again against the real migrations", () => {
   const db = new DatabaseSync(":memory:");
-  const dir = resolveMigrationsDir();
+  // Only up to 0021, so later migrations do not change what is reverted here.
+  const dir = mkdtempSync(join(tmpdir(), "lg-mig-0021-"));
+  for (const f of readdirSync(resolveMigrationsDir())) {
+    if (/^\d+_.+\.sql$/.test(f) && Number(f.slice(0, 4)) <= 21) copyFileSync(join(resolveMigrationsDir(), f), join(dir, f));
+  }
   const tables = (): string[] =>
     (
       db

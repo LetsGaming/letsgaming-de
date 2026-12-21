@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useCmsContext } from "../../../composables/cmsContext";
+import ArtOverrides from "../ArtOverrides.vue";
 import ListSettings from "../ListSettings.vue";
 
 const { MUSIC_LIST_BOUNDS, musicInitialCount, musicMaxCount, musicDefaultRange } =
@@ -20,5 +21,6 @@ const { MUSIC_LIST_BOUNDS, musicInitialCount, musicMaxCount, musicDefaultRange }
         cap-detail="Enforced on the server as the query limit, so rows past it never reach the page. The 'tracks played' and 'different artists' figures are separate counts and are not affected."
       />
     </div>
+    <ArtOverrides :kinds="['song', 'artist']" />
   </section>
 </template>

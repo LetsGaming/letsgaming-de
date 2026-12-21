@@ -7,7 +7,7 @@
  * Runs only in the CMS, never on the public site.
  */
 
-import { STORAGE_KEY, type ModerationAction } from "@lg/core";
+import { STORAGE_KEY, type ArtOverrideKind, type ModerationAction } from "@lg/core";
 // The response contracts. Both ends import these, the server's routes are typed
 // to return them, so a route that drifts is a compile error over there.
 import type {
@@ -176,8 +176,38 @@ export interface ActivityNameRow {
   sessions: number;
 }
 
+export interface ArtTarget {
+  kind: ArtOverrideKind;
+  name: string;
+  /** The artist of a song. */
+  by?: string;
+}
+
+export interface ArtRow {
+  name: string;
+  by?: string;
+  image?: string;
+  /** Set when the owner chose the image. */
+  assetId?: string;
+}
+
+const artOverrideRequest = (method: "PUT" | "DELETE", body: ArtTarget & { assetId?: string }) =>
+  fetch(`${apiBase}/api/cms/art-overrides`, {
+    method,
+    headers: headers(),
+    credentials: "include",
+    body: JSON.stringify(body),
+  }).then(handle<OkResponse>);
+
 export const cms = {
   base: apiBase,
+
+  artOverrides: (kind: ArtOverrideKind) =>
+    fetch(`${apiBase}/api/cms/art-overrides?kind=${kind}`, { headers: headers(false), credentials: "include" }).then(
+      handle<{ rows: ArtRow[] }>,
+    ),
+  setArtOverride: (target: ArtTarget, assetId: string) => artOverrideRequest("PUT", { ...target, assetId }),
+  removeArtOverride: (target: ArtTarget) => artOverrideRequest("DELETE", target),
 
   activityNames: () =>
     fetch(`${apiBase}/api/cms/activity-names`, { headers: headers(false), credentials: "include" }).then(

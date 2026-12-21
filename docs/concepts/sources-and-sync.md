@@ -84,6 +84,9 @@ it hasn't seen yet. Cover art is re-served through the media proxy, so the brows
 never talks to RAWG directly. It's optional: `RAWG_API_KEY` turns it on; without
 it the shelf shows monograms and no genre.
 
+The owner can replace any game, song or artist image in the CMS,
+and that choice wins over every automatic one.
+
 Playtime itself needs no key: the games, their minutes, the day-by-day ledger, and
 the heatmap all come from Lanyard-observed sessions (the presence sampler), not
 from any source. RAWG only supplies the decoration.

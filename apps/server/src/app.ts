@@ -11,6 +11,7 @@ import { registerDevLoginRoutes } from "./auth/dev-login.js";
 import { registerAnalyticsRoutes } from "./routes/analytics.js";
 import { registerAssetRoutes } from "./routes/assets.js";
 import { registerCmsRoutes } from "./routes/cms.js";
+import { registerArtOverrideRoutes } from "./routes/art-overrides.js";
 import { registerCmsStatusRoutes } from "./routes/cms-status.js";
 import type { SyncRunner } from "./sync/runner.js";
 import { registerContactRoutes } from "./routes/contact.js";
@@ -176,6 +177,7 @@ export async function buildApp(
   registerModuleRoutes(app, store, env);
   registerPresenceMediaRoutes(app, store);
   registerCmsRoutes(app, store, env);
+  registerArtOverrideRoutes(app, store, env);
   registerCmsStatusRoutes(app, store, env, deps.runner);
   registerAnalyticsRoutes(app, store, env);
   await registerAssetRoutes(app, store, env);

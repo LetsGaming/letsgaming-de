@@ -247,6 +247,9 @@ paths:
         when its host is on a fixed allow-list, over https, with redirects refused — so a crafted
         `u` can't be used for SSRF.
 
+        If the owner chose an image for that `game`, a missing or blocked `u` answers with a
+        redirect to it in the library.
+
         When there is no usable upstream image, pass `game=<name>` to get a deterministic,
         labelled SVG tile instead, so the widget always has something tidy to show. With `game`,
         the cover resolves through the stored fallback chain first (RAWG cover, then the image
@@ -277,6 +280,8 @@ paths:
             image/svg+xml:
               schema:
                 type: string
+        "302":
+          description: The image the owner chose for this `game`.
         "404":
           description: Neither a usable `u` nor a `game` fallback was available.
           content:
@@ -1683,6 +1688,81 @@ paths:
                         sessions: { type: integer }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
+  /api/cms/art-overrides:
+    get:
+      tags: [CMS · Content]
+      summary: Played games, songs or artists with their images
+      description: |
+        Everything recorded of one kind, most played first (at most 300), plus every choice whose
+        history is gone.
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema: { type: string, enum: [game, song, artist] }
+      responses:
+        "200":
+          description: Rows with the image the site shows now.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [name]
+                      properties:
+                        name: { type: string }
+                        by: { type: string, description: "The artist, for a song." }
+                        image: { type: string }
+                        assetId: { type: string, description: "Present when the owner chose the image." }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    put:
+      tags: [CMS · Content]
+      summary: Choose the image of a game, song or artist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, name, assetId]
+              additionalProperties: false
+              properties:
+                kind: { type: string, enum: [game, song, artist] }
+                name: { type: string, minLength: 1, maxLength: 300 }
+                by: { type: string, maxLength: 500 }
+                assetId: { type: string, pattern: "^[A-Za-z0-9_-]+$", description: "A library asset of kind `image`." }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: No such asset.
+    delete:
+      tags: [CMS · Content]
+      summary: Go back to the automatic image
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, name]
+              additionalProperties: false
+              properties:
+                kind: { type: string, enum: [game, song, artist] }
+                name: { type: string, minLength: 1, maxLength: 300 }
+                by: { type: string, maxLength: 500 }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   # ─────────────────────────────── CMS · Revisions ────────────────────────────
   /api/cms/revisions:
     get:
@@ -2129,8 +2209,10 @@ components:
           type: string
         image:
           type: string
-          format: uri
-          description: Art URL — the client routes this through `/api/presence/media`, never fetching it directly.
+          format: uri-reference
+          description: |
+            Art URL. A third-party image is loaded through `/api/presence/media`, never directly.
+            An image the owner chose is a relative `/assets/...` path and is loaded as is.
         since:
           type: integer
           description: Activity start time, epoch milliseconds, when known.

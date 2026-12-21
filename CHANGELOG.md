@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Your own cover images.** In the admin's page editor, select the Played or Listening block to
+  find the "Cover images" card. Choose an image from the library for a game, song or artist, and the site shows it
+  everywhere. "Use automatic" removes your choice.
+
 ## 4.1.1
 
 - **Top songs** on Home show the listening time they are ranked by, not the play count.

@@ -5,6 +5,7 @@ import {
   defaultMusicSettings,
   defaultPlaytimeSettings,
   defaultWrappedSettings,
+  applyMusicArt,
   gameMetaKey,
   isHidden,
   wrappedWindow,
@@ -192,9 +193,10 @@ function buildMusicHistory(
 } {
   const since = isoDaysAgo(windowDays);
   const ledger = store.music.dailyTotals(since, timeZone);
+  const art = store.artOverrides.urlMaps();
   return {
-    topSongs: store.music.topSongs(since, listLimit),
-    topArtists: store.music.topArtists(since, listLimit),
+    topSongs: applyMusicArt(store.music.topSongs(since, listLimit), "song", art),
+    topArtists: applyMusicArt(store.music.topArtists(since, listLimit), "artist", art),
     topAlbums: store.music.topAlbums(since, MUSIC_TOP_LIMIT),
     ledger,
     trackCount: store.music.distinctTracks(since),
@@ -352,11 +354,12 @@ function buildWrappedHistory(
     .sort((a, b) => b.minutes - a.minutes || a.name.localeCompare(b.name))
     .slice(0, settings.topCount);
 
+  const art = store.artOverrides.urlMaps();
   return {
     totalMinutesListened: store.wrapped.minutesListened(from, to),
     totalMinutesPlayed: store.wrapped.minutesPlayed(from, to),
-    topSongs: store.wrapped.topSongs(from, to, settings.topCount),
-    topArtists: store.wrapped.topArtists(from, to, settings.topCount),
+    topSongs: applyMusicArt(store.wrapped.topSongs(from, to, settings.topCount), "song", art),
+    topArtists: applyMusicArt(store.wrapped.topArtists(from, to, settings.topCount), "artist", art),
     topGames: games,
     topGenres,
   };

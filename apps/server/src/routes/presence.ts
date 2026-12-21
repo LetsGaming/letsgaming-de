@@ -48,7 +48,8 @@ export function registerPresenceRoutes(app: FastifyInstance, env: ServerEnv, sto
     const enabled = Boolean(env.discordUserId) && show.length > 0;
     if (!enabled || !env.discordUserId) return OFFLINE;
 
-    const key = `${show.join(",")}|${hidden.join(",")}`;
+    const art = store.artOverrides.urlMaps();
+    const key = `${show.join(",")}|${hidden.join(",")}|${JSON.stringify(store.artOverrides.list())}`;
     if (cache && cache.key === key && Date.now() - cache.at < CACHE_MS) return cache.view;
 
     try {
@@ -61,7 +62,7 @@ export function registerPresenceRoutes(app: FastifyInstance, env: ServerEnv, sto
       if (!json.success || !json.data) return cache?.view ?? OFFLINE;
 
       // Filter server-side: only the allow-listed categories ever leave here.
-      const view = normalizePresence(json.data, show, hidden);
+      const view = normalizePresence(json.data, show, hidden, art);
       cache = { at: Date.now(), key, view };
       return view;
     } catch {
