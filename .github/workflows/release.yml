@@ -1,6 +1,7 @@
 # Release, on a version tag only: build and push the server and web images to
 # GHCR (ghcr.io/<owner>/<repo>/{server,web}:<version> and :latest), then create a
-# GitHub Release with generated notes. A manual run builds the images and publishes nothing.
+# GitHub Release with the version's CHANGELOG.md section as its notes. A manual run builds the
+# images and publishes nothing.
 name: Release
 
 on:
@@ -42,5 +43,3 @@ jobs:
     permissions:
       contents: write
     uses: LetsGaming/workflows/.github/workflows/release.yml@v1
-    with:
-      notes: generated

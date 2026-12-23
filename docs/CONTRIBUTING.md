@@ -55,7 +55,8 @@ CI runs the same checks on every push to `main` and on pull requests, across Nod
 
 The Release workflow runs only on a version tag (`v*`): it builds and pushes the
 `server` and `web` images to GHCR (`:<version>` and `:latest`) and creates a
-GitHub Release. Nothing publishes on a normal push. Cut a release with:
+GitHub Release. Its notes are the section of that version in `CHANGELOG.md`, so add the
+section before you tag. Nothing publishes on a normal push. Cut a release with:
 
 ```bash
 git tag v0.1.0 && git push origin v0.1.0

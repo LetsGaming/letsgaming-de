@@ -1,12 +1,17 @@
 # Changelog
 
-## 4.2.1
+All notable changes to this project are documented in this file.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+## [4.2.1] - 2026-12-21
 
 - **Opting out covers the whole visit.** Turning the statistics off now also drops the visit
   in progress, so pages you saw just before are not counted. Other open tabs stop reporting
   too.
 
-## 4.2.0
+## [4.2.0] - 2026-12-21
 
 - **Your own cover images.** In the admin's page editor, select the Played or Listening block to
   find the "Cover images" card. Choose an image from the library for a game, song or artist, and the site shows it
@@ -15,14 +20,14 @@
   game's name matches. Covers found earlier are looked up once more, so a few games may
   switch to their Discord image or an initials tile.
 
-## 4.1.1
+## [4.1.1] - 2026-12-21
 
 - **Top songs** on Home show the listening time they are ranked by, not the play count.
 - **German times** write days as "2 Tg." instead of "2 T".
 - **The on-air panel** no longer has its own "All games and music" link. The one above
   the lists stays.
 
-## 4.1.0
+## [4.1.0] - 2026-12-21
 
 - **Calmer pages.** The full-width violet band is gone from Home, Code and About. The
   headline on Home is smaller, and all section headings share one size.
@@ -34,13 +39,13 @@
   wave button reads "Wave hello", and an empty guestbook takes one line instead of a
   headline.
 
-## 4.0.1
+## [4.0.1] - 2026-12-21
 
 - **Wording.** The contact line on About, the guestbook invitation and the message for
   an unreachable Discord are shorter and plainer, in English and German. The German
   label of the plant entry under "Lately" is now "gieße".
 
-## 4.0.0
+## [4.0.0] - 2026-12-21
 
 The public pages have a new look, built around one idea: the site is a channel that
 is on air. The violet theme stays. The CMS is unchanged.
@@ -147,7 +152,7 @@ dashboard, the privacy page and the way traffic is collected all changed.
 - **Review the classification thresholds against real traffic after deploy.** The
   header rules were written without real traffic to test against.
 
-## 3.0.0
+## [3.0.0] - 2026-11-19
 
 A rework of how the site looks and reads, with Home rebuilt to carry the page. This
 is a major release because two module kinds are gone and the Home layout is migrated
@@ -392,7 +397,7 @@ on the first boot (see "Home carries the page").
   rows the limit hides. The day endpoints return the top-N (aggregated per view) plus
   the true totals for the note, never the whole day.
 
-## 2.0.0
+## [2.0.0] - 2026-07-19
 
 A ground-up rework. The design is decided rather than inherited, the areas became
 real routes, `/life` gained self-tracked playtime and listening, the data sources
@@ -511,7 +516,7 @@ rebuilt with enforcement so they can't quietly rot again.
   only), and **`yaml`** (dev, build-time OpenAPI parse).
 
 
-## 1.1.0
+## [1.1.0] - 2026-07-11
 
 Content & CMS expansion: a central asset library, a sectioned admin with live
 preview, new sources and sections, a guestbook, on-site docs, and bilingual content,
@@ -577,7 +582,7 @@ all still self-updating with no rebuild.
 - **CMS:** new hobby/link/now rows get a unique (timestamp-suffixed) id, fixing a
   primary-key collision when adding two rows before renaming either.
 
-## 1.0.0
+## [1.0.0] - 2026-07-08
 
 First stable release. The full vertical slice (GitHub + CMS → store → resolve → read API →
 SSR site) runs in production behind Cloudflare + a reverse proxy, self-updating with no rebuild.
