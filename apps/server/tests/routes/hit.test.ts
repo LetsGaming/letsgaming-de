@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openStore } from "@lg/db";
 import { buildApp } from "../../src/app.js";
+import { parsePulseReport } from "../../src/routes/track.js";
 import { loadEnv } from "../../src/env.js";
 
 const TOKEN = "c".repeat(40);
@@ -79,6 +80,11 @@ test("reports the web app passes on join the visit of the client that sent them"
   await app.close();
   assert.deepEqual(classes(), [{ key: "high", count: 1 }]);
   assert.deepEqual(store.analytics.topHourly("click", "0000", "9999", 10), [{ key: "nav", count: 1 }]);
+});
+
+test("a long forwarded list keeps its trusted end in a passed-on report", () => {
+  const report = parsePulseReport({ peer: "10.0.0.2", ua: CHROME, forwardedFor: `${"x".repeat(2000)}, 198.51.100.7` });
+  assert.ok(report?.forwardedFor?.endsWith("198.51.100.7"));
 });
 
 test("an automated browser that reports itself is not a person", async () => {

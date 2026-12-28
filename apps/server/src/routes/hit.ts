@@ -30,7 +30,7 @@ const KEPT_HOPS = 2;
  * the left end is whatever the visitor sent, so a long list is cut from the left
  * and never from the right.
  */
-function lastHops(v: unknown): string | null {
+export function lastHops(v: unknown): string | null {
   if (typeof v !== "string") return null;
   const hops = v
     .slice(-MAX.forwarded)

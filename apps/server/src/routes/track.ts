@@ -35,7 +35,7 @@ import type { ClientResolver } from "../analytics/client.js";
 import type { ScriptEvent, VisitAssembler } from "../analytics/visits.js";
 import type { ServerEnv } from "../env.js";
 import { badRequest, tooManyRequests, unauthorized } from "../errors.js";
-import { INGEST_KEY_HEADER, sameKey } from "./hit.js";
+import { INGEST_KEY_HEADER, lastHops, sameKey } from "./hit.js";
 
 const MAX_EVENTS = 80; // a whole visit fits comfortably; caps abuse
 const MAX_PAYLOAD = 16_384;
@@ -48,7 +48,8 @@ export function parsePulseReport(body: unknown): PulseReport | null {
   const peer = text(b.peer, 64);
   const ua = text(b.ua, 512);
   if (!peer || ua === undefined) return null;
-  const forwardedFor = text(b.forwardedFor, 512);
+  // Cut from the left: the trusted entry is the last one.
+  const forwardedFor = lastHops(b.forwardedFor);
   const cfConnectingIp = text(b.cfConnectingIp, 64);
   const payload = text(b.payload, MAX_PAYLOAD);
   return {
