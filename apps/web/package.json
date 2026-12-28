@@ -1,6 +1,6 @@
 {
   "name": "@lg/web",
-  "version": "4.2.1",
+  "version": "4.3.0",
   "private": true,
   "type": "module",
   "description": "Nuxt 3 SSR site. Renders the normalized SiteView from the local read-only store; Vue throughout.",
@@ -15,6 +15,7 @@
     "lint:design": "tsx scripts/lint-design.ts && tsx scripts/lint-dashes.ts",
     "gen:fallback": "tsx scripts/gen-fallback.ts",
     "gen:og": "tsx scripts/gen-og.ts",
+    "matrix": "tsx scripts/analytics-matrix.ts",
     "audit:a11y": "tsx scripts/audit-a11y.ts"
   },
   "dependencies": {

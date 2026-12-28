@@ -100,6 +100,8 @@ export interface AnalyticsReport {
   range: ReportRange;
   /** UTC hour bucket of the first classified visit; null when nothing was measured yet. */
   since: string | null;
+  /** UTC hour bucket from which headers alone no longer count as a person; null before that. */
+  definitionSince: string | null;
   /** False when the window ends before `since` (or there is no `since`). */
   measured: boolean;
   /** True when the window starts before `since`: its early part has no visit data. */

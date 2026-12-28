@@ -67,6 +67,9 @@ const EVIDENCE_REASONS: readonly string[] = [
   EVIDENCE_REASON.interaction,
   EVIDENCE_REASON.navHeaders,
   EVIDENCE_REASON.scriptRan,
+  EVIDENCE_REASON.rendered,
+  EVIDENCE_REASON.windowless,
+  EVIDENCE_REASON.datacenter,
   EVIDENCE_REASON.none,
 ];
 const AUTO_STATUSES: readonly string[] = ["verified", "declared", "likely"];
@@ -273,7 +276,11 @@ export function buildReport(store: Store, params: ReportParams): AnalyticsReport
   const { current, timeZone } = params;
   const unit = current.unit;
   const since = store.analytics.visitModelSince();
-  const comparable = since !== null && params.previous.fromB >= since;
+  // The first rendered page marks where headers alone stopped counting as a person.
+  const definitionSince =
+    store.analytics.seriesHourly("v_reason", "0000", "9999", "hour", [EVIDENCE_REASON.rendered])[0]?.bucket ?? null;
+  const comparable =
+    since !== null && params.previous.fromB >= since && (definitionSince === null || params.previous.fromB >= definitionSince);
   const previousWin = comparable ? params.previous : null;
 
   const reader = createReader(store, unit, timeZone);
@@ -343,6 +350,7 @@ export function buildReport(store: Store, params: ReportParams): AnalyticsReport
       ...(reader.approximateZone || people.approximateZone ? { approximateZone: true as const } : {}),
     },
     since,
+    definitionSince,
     measured: isMeasured(since, current.toB),
     partial: isPartiallyMeasured(since, current.fromB),
 

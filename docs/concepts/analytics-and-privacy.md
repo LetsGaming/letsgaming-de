@@ -41,35 +41,59 @@ early.
 `packages/core/src/visits.ts`, turns it into counters. It emits only coarse,
 allow-listed values, so it is also the privacy filter. No row describes one visit.
 
-**The in-page script reports only what a server cannot see**: that someone is
-there, scroll depth, visible time, sections seen, named clicks and the viewport
-class. It carries no identifier. The server attaches its events to the open visit
-by the same key. `ANALYTICS_SCRIPT=off` turns it off. An automated browser sends
-one signal that says so and nothing else.
+**The in-page script reports only what a server cannot see**: that a mouse, key or
+touch was used, that the window has no screen around it, scroll depth, visible
+time, sections seen, named clicks and the viewport class. It carries no
+identifier. The server attaches its events to the open visit by the same key.
+`ANALYTICS_SCRIPT=off` turns it off. An automated browser sends one signal that
+says so and nothing else.
+
+**Script reports go to the site's own host**, not the API's. The web app passes
+them on (`POST /internal/pulse`), so they arrive from the same address as the page
+request did. A browser can reach two hosts over two IP families, and the reports
+would then miss their visit.
+
+**A rendered page asks for one image** (`/api/seen`, set in the page's
+stylesheet), also with JavaScript off. A program that only downloads the page does
+not. The request has no query and no identifier.
 
 ## The five classes
 
 The server classifies the visit when it closes, and stores the class and the
 reasons behind it. The order of the checks matters: the most certain statement
-wins.
+wins. Request headers can all be copied, so they never make a visit human on their
+own.
 
 | Class | Evidence |
 |---|---|
 | `auto` (automated) | The user agent says it is a program. Marked `verified` when the address lies in the operator's published ranges, otherwise `declared`. |
 | `likely_auto` | A crawler name from an address outside that operator's ranges (reason `spoofed-crawler`), or any automation signal: a probe path, a malformed or inconsistent request, more than 30 pages in a minute (`rate-limit`), a browser reporting `webdriver`, or a page request that did not come through the CDN when `ANALYTICS_EXPECT_CDN` is on. |
-| `high` (human, high confidence) | No automation signal, and the page reported interaction (scroll, click, a section seen or visible time). Reason `interaction`. |
-| `likely` (likely human) | No automation signal and no interaction report, but a browser navigation (`nav-headers`) or a functional call from the page (`script-ran`). |
-| `unknown` | Neither side has evidence (`no-evidence`). |
+| `high` (human, high confidence) | No automation signal, and a mouse, key or touch event the browser marked as real (`interaction`). |
+| `likely` (likely human) | No automation signal, no input, but the page was rendered (`page-rendered`): the image, a script report or a data request from the page arrived. |
+| `unknown` (shown as unconfirmed) | Nothing showed a rendered page. Or the window has no screen around it (`no-screen`), or the address belongs to a cloud provider (`datacenter`), and there was no input. |
 
 Estimated human traffic is `high` plus `likely`. `unknown` is shown on its own
 and added to neither side. Soft signals that a real person can trip (an old
-browser, a privacy tool that strips a header) count only while nothing shows a
-person: interaction reported by the page overrides them.
+browser, a privacy tool that strips a header) do not count once there is input, or
+a rendered page in a real window. What the script reports from a window without a
+screen or a cloud address is not counted either, until there is input.
 
 Declared crawlers are checked against published address ranges for Google, Bing
-and OpenAI (`verify-bots.ts`). The server fetches those public lists at boot and
-once a day. The address being checked is never stored, and no visitor data leaves
-the server. Until a list has loaded, its crawlers count as declared.
+and OpenAI (`verify-bots.ts`), and every visitor address against the ranges of
+AWS, Google Cloud, Oracle Cloud and DigitalOcean (`datacenter.ts`). The server
+fetches those public lists at boot and once a day. The address being checked is
+never stored, and no visitor data leaves the server. Until a list has loaded it
+matches nothing.
+
+### What this cannot tell apart
+
+A headless browser that hides the automation flag and fakes a screen size sends
+the same headers as a real one. From a home connection it counts as likely human,
+and as high confidence if it also fakes mouse movement.
+`apps/web/scripts/analytics-matrix.ts` runs both, along with the other clients,
+against a dev stack. The other way round, a person who blocks images and scripts,
+or who opens the site over a cloud VPN and touches nothing, is shown as
+unconfirmed.
 
 ## What an objection does
 
@@ -78,9 +102,8 @@ grouped into a visit. It is counted in one anonymous total (`req`, key
 `objection`), or as automation when it says or shows that it is. The script's
 events from such a request are discarded. An objection also drops the visit that is
 still open for that client, so the pages seen before opting out are not counted
-either. The Settings toggle tells the API at once (`{"objection": true}` on
-`/api/pulse`), because the cookie is not sent to an API on another host, and the
-script checks the choice again before every send. The cookie is the only cookie the site
+either. The Settings toggle tells the server at once (`{"objection": true}` on
+`/api/pulse`), and the script checks the choice again before every send. The cookie is the only cookie the site
 sets. Only the Settings toggle sets it. It holds a fixed value and no identifier.
 
 ## The counters
@@ -118,7 +141,7 @@ The script still writes these dimensions, at hour grain: `tab` (an area became
 active), `dwell` (`<area>|<dwell bucket>`), `scroll` (`<area>|<25, 50, 75 or 100>`),
 `click` (a named action from a fixed list), `project` (a public repo name),
 `viewport` (`mobile`, `tablet`, `desktop`), `visit` (the trigger: `scroll`,
-`section`, `dwell`, `click`) and `module` (a module id, once per load). The
+`section`, `dwell`, `click`; it shows that a page was looked at, not that someone used it) and `module` (a module id, once per load). The
 server rejects an event whose dimension or key is outside the vocabulary.
 
 The script no longer sends `exit`, `transition`, `session_tabs`,

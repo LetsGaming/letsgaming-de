@@ -56,6 +56,10 @@ import { BOT_FAMILY } from "../src/analytics/agent.js";
 import { PROBE_FAMILY } from "../src/analytics/probe.js";
 import { dayGrainBucket } from "../src/analytics/visits.js";
 
+/** What a browser with nothing odd about it shows, and what a request nobody rendered shows. */
+const BROWSER = { botReasons: [], navHeaders: true, windowless: false, datacenter: false };
+const SILENT = { botReasons: [], navHeaders: false, rendered: false, windowless: false, datacenter: false, interacted: false };
+
 /** What one page view wrote under the old request-based method. */
 const OLD_PAGE_VIEW_DIMENSIONS = ["path", "referrer", "browser", "os", "device"] as const;
 
@@ -371,7 +375,7 @@ function seedVisitModel(hits: Hits, today: string, now: number): { human: number
     for (let i = 0; i < humans; i++) {
       const ms = at();
       const interacted = rand() < 0.38;
-      const verdict = classifyVisit({ botReasons: [], navHeaders: true, scriptRan: rand() < 0.8, interacted });
+      const verdict = classifyVisit({ ...BROWSER, rendered: interacted || rand() < 0.8, interacted });
       const mobile = rand() < 0.35;
       const source = spike && rand() < 0.7 ? "referral" : weighted([["direct", 46], ["search", 32], ["social", 9], ["referral", 11], ["campaign", 2]] as const);
       const referrer = spike && source === "referral" && rand() < 0.9
@@ -404,7 +408,7 @@ function seedVisitModel(hits: Hits, today: string, now: number): { human: number
       human++;
 
       // What the in-page script reports for a visit that ran it.
-      if (ms > now || !verdict.reasons.includes("interaction") && !verdict.reasons.includes("script-ran")) continue;
+      if (ms > now || !verdict.reasons.includes("interaction") && !verdict.reasons.includes("page-rendered")) continue;
       const bucket = hourBucket(ms);
       push(hits, bucket, "viewport", mobile ? "mobile" : weighted([["desktop", 9], ["tablet", 1]] as const));
       if (interacted) push(hits, bucket, "visit", pick(VISIT_TRIGGERS));
@@ -423,7 +427,7 @@ function seedVisitModel(hits: Hits, today: string, now: number): { human: number
     }
 
     for (let i = 0; i < unknowns; i++) {
-      record(at(), { ...blank, verdict: classifyVisit({ botReasons: [], navHeaders: false, scriptRan: false, interacted: false }) }, 1);
+      record(at(), { ...blank, verdict: classifyVisit(SILENT) }, 1);
     }
 
     for (let i = 0; i < bots; i++) {
@@ -431,10 +435,10 @@ function seedVisitModel(hits: Hits, today: string, now: number): { human: number
       const kind = weighted([["search", 30], ["ai", 20], ["other", 50]] as const);
       const verdict = classifyVisit(
         kind === "search"
-          ? { declared: { family: BOT_FAMILY.search, rule: "ua-search-engine" }, verified: true, botReasons: [], navHeaders: false, scriptRan: false, interacted: false }
+          ? { declared: { family: BOT_FAMILY.search, rule: "ua-search-engine" }, verified: true, ...SILENT }
           : kind === "ai"
-            ? { declared: { family: BOT_FAMILY.ai, rule: "ua-ai-crawler" }, verified: null, botReasons: [], navHeaders: false, scriptRan: false, interacted: false }
-            : { botReasons: [pick(AUTOMATION_REASONS), ...(rand() < 0.4 ? [pick(AUTOMATION_REASONS)] : [])], navHeaders: false, scriptRan: false, interacted: false },
+            ? { declared: { family: BOT_FAMILY.ai, rule: "ua-ai-crawler" }, verified: null, ...SILENT }
+            : { botReasons: [pick(AUTOMATION_REASONS), ...(rand() < 0.4 ? [pick(AUTOMATION_REASONS)] : [])], navHeaders: false, rendered: false, windowless: false, datacenter: false, interacted: false },
       );
       record(ms, { ...blank, verdict }, int(1, 5));
       automated++;

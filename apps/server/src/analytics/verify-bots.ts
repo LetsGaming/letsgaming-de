@@ -91,7 +91,7 @@ export function parseRange(cidr: string): Range | null {
   return { family: parsed.family, base: parsed.value >> BigInt(width - bits), bits };
 }
 
-function inRange(address: { family: 4 | 6; value: bigint }, range: Range): boolean {
+export function inRange(address: { family: 4 | 6; value: bigint }, range: Range): boolean {
   if (address.family !== range.family) return false;
   const width = address.family === 4 ? 32 : 128;
   return address.value >> BigInt(width - range.bits) === range.base;

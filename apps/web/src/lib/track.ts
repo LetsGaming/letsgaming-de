@@ -20,6 +20,9 @@ import {
   PREVIEW_PARAM,
   type TrackEvent,
   type VisitTrigger,
+  HIDDEN_SIGNAL,
+  INPUT_SIGNAL,
+  WINDOWLESS_SIGNAL,
   VISIT_DWELL_MS,
   dwellBucket,
   dwellKey,
@@ -29,7 +32,7 @@ import {
   viewportBucket,
   visitTrigger,
 } from "@lg/core";
-import { apiBase, apiUrl } from "./api";
+import { apiBase } from "./api";
 
 let enabled = false;
 /** Set once at start: the site-wide switch (ANALYTICS_SCRIPT). */
@@ -115,6 +118,27 @@ export function isAutomated(): boolean {
   return typeof navigator !== "undefined" && navigator.webdriver === true;
 }
 
+const INPUT_EVENTS = ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"] as const;
+let inputSent = false;
+
+/** The first event the browser marked as real. Events a script makes up are not. */
+function onInput(e: Event) {
+  if (inputSent || !enabled || !e.isTrusted) return;
+  inputSent = true;
+  for (const type of INPUT_EVENTS) window.removeEventListener(type, onInput);
+  send([{ ...INPUT_SIGNAL }]);
+}
+
+/**
+ * A headless browser has no screen around its window: the page fills the whole
+ * screen exactly, or the window is larger than the screen it claims to be on.
+ */
+export function isWindowless(): boolean {
+  const { width, height } = window.screen;
+  if (!width || !height) return false;
+  return (window.innerWidth === width && window.innerHeight === height) || window.outerHeight > height + 40;
+}
+
 /** Whether anything may be sent at all: no objection, not a preview, script on, API known. */
 function mayReport(): boolean {
   return typeof window !== "undefined" && !!apiBase && siteEnabled && !dntActive() && !isOptedOut() && !isPreview();
@@ -164,7 +188,9 @@ function post(payload: { events: TrackEvent[] } | { objection: true }) {
   const body = JSON.stringify(payload);
   // text/plain keeps this a CORS-"simple" request (no preflight for beacons).
   const blob = new Blob([body], { type: "text/plain;charset=UTF-8" });
-  const url = apiUrl("/api/pulse");
+  // The site's own host, not the API's: the report then comes from the address
+  // the page was asked for from.
+  const url = "/api/pulse";
   if (navigator.sendBeacon?.(url, blob)) return;
   void fetch(url, { method: "POST", body, keepalive: true }).catch(() => {});
 }
@@ -250,6 +276,7 @@ function onVisibility() {
       lastResume = 0;
     }
     clearTimeout(dwellTimer);
+    if (enabled && !ended) queue.push({ ...HIDDEN_SIGNAL });
     flush(); // good moment to ship what we have
   } else {
     lastResume = Date.now();
@@ -309,6 +336,7 @@ export function initTracking(initialSection: string, scriptEnabled = true) {
   window.addEventListener("scroll", onScroll, { passive: true });
   // pagehide is the reliable "leaving" signal (covers close, nav, bfcache).
   window.addEventListener("pagehide", end);
+  for (const type of INPUT_EVENTS) window.addEventListener(type, onInput, { passive: true });
 
   if (mayReport() && isAutomated()) {
     send([{ ...AUTOMATION_SIGNAL }]);
@@ -319,6 +347,7 @@ export function initTracking(initialSection: string, scriptEnabled = true) {
   if (enabled) {
     q("tab", initialSection);
     q("viewport", viewportBucket(window.innerWidth));
+    if (isWindowless()) queue.push({ ...WINDOWLESS_SIGNAL });
     flush();
     scheduleDwell();
   }

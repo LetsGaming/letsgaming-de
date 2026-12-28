@@ -144,7 +144,7 @@ async function main() {
     ANALYTICS_INGEST_KEY: ingestKey,
     // A visit is written when it closes. 30 minutes is right for production and
     // useless for a manual check, so a dev session closes visits after 20 seconds.
-    ANALYTICS_VISIT_IDLE_MS: "20000",
+    ANALYTICS_VISIT_IDLE_MS: process.env.ANALYTICS_VISIT_IDLE_MS ?? "20000",
     DB_PATH: dbPath,
     MEDIA_DIR: mediaDir,
   };

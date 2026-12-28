@@ -8,6 +8,7 @@ import { skipWhileRunning, tracked } from "./sync/tracked.js";
 import { resolveGameMetadata } from "./sync/game-metadata.js";
 import { resolveGameImages } from "./sync/game-images.js";
 import { createCrawlerVerifier } from "./analytics/verify-bots.js";
+import { createDatacenterList } from "./analytics/datacenter.js";
 import cron from "node-cron";
 
 /** Hourly, offset from the hour boundary: game metadata rarely changes, and the
@@ -50,13 +51,29 @@ const refreshCrawlers = () =>
   void crawlers.refresh().then(({ loaded, failed }) => {
     app.log.info(`[analytics] crawler ranges loaded: ${loaded.join(", ") || "none"}${failed.length ? `; failed: ${failed.join(", ")}` : ""}`);
   });
-const app = await buildApp(store, env, { runner, verifyCrawler: (ua, ip) => crawlers.verify(ua, ip) });
+// Cloud provider ranges: a silent visit from a server's address is not counted as a person.
+const datacenters = createDatacenterList();
+const refreshDatacenters = () =>
+  void datacenters.refresh().then(({ loaded, failed }) => {
+    app.log.info(`[analytics] data-centre ranges loaded: ${loaded.join(", ") || "none"}${failed.length ? `; failed: ${failed.join(", ")}` : ""}`);
+  });
+const app = await buildApp(store, env, {
+  runner,
+  verifyCrawler: (ua, ip) => crawlers.verify(ua, ip),
+  isDatacenter: (ip) => datacenters.has(ip),
+});
 if (env.analyticsIngestKey) {
   refreshCrawlers();
+  refreshDatacenters();
 } else {
   app.log.warn("[analytics] ANALYTICS_INGEST_KEY is not set: visits are not measured.");
 }
-const crawlerTask = env.analyticsIngestKey ? cron.schedule(CRAWLER_RANGES_SCHEDULE, refreshCrawlers) : undefined;
+const crawlerTask = env.analyticsIngestKey
+  ? cron.schedule(CRAWLER_RANGES_SCHEDULE, () => {
+      refreshCrawlers();
+      refreshDatacenters();
+    })
+  : undefined;
 runner.start();
 
 // Presence is polled on its own schedule, not as a source: a source's newest

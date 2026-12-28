@@ -25,7 +25,11 @@ export type Goal = (typeof GOALS)[number];
 export const EVIDENCE_REASON = {
   interaction: "interaction",
   navHeaders: "nav-headers",
+  /** Written by earlier versions; kept so stored history still reads. */
   scriptRan: "script-ran",
+  rendered: "page-rendered",
+  windowless: "no-screen",
+  datacenter: "datacenter",
   none: "no-evidence",
   verified: "crawler-verified",
   declared: "crawler-declared",
@@ -67,9 +71,13 @@ export interface VisitEvidence {
   botReasons: readonly string[];
   /** A page request carried the headers a browser navigation sends. */
   navHeaders: boolean;
-  /** The page made a functional API call or the script reported in. */
-  scriptRan: boolean;
-  /** The script reported scroll, click, a section seen or visible time. */
+  /** A browser rendered the page: its render ping, the script or a data request arrived. */
+  rendered: boolean;
+  /** The script found a window that no screen holds, as a headless browser has. */
+  windowless: boolean;
+  /** The address belongs to a cloud provider, where servers live and visitors rarely do. */
+  datacenter: boolean;
+  /** The script saw a mouse, key or touch event the browser marked as real. */
   interacted: boolean;
 }
 
@@ -110,16 +118,17 @@ export function classifyVisit(e: VisitEvidence): VisitVerdict {
   if (e.interacted) {
     return { class: "high", reasons: [EVIDENCE_REASON.interaction] };
   }
-  if (e.navHeaders || e.scriptRan) {
-    return {
-      class: "likely",
-      reasons: [
-        ...(e.navHeaders ? [EVIDENCE_REASON.navHeaders] : []),
-        ...(e.scriptRan ? [EVIDENCE_REASON.scriptRan] : []),
-      ],
-    };
+  // Request headers can all be copied, so they never make a person on their own.
+  const headers = e.navHeaders ? [EVIDENCE_REASON.navHeaders] : [];
+  if (e.rendered && !e.windowless && !e.datacenter) {
+    return { class: "likely", reasons: [...headers, EVIDENCE_REASON.rendered] };
   }
-  return { class: "unknown", reasons: [EVIDENCE_REASON.none] };
+  const doubts = [
+    ...(e.windowless ? [EVIDENCE_REASON.windowless] : []),
+    ...(e.datacenter ? [EVIDENCE_REASON.datacenter] : []),
+  ];
+  const reasons = doubts.length ? doubts : headers;
+  return { class: "unknown", reasons: reasons.length ? reasons : [EVIDENCE_REASON.none] };
 }
 
 /** A visit at the moment it closes. Held in memory only; never stored as a row. */
@@ -135,8 +144,8 @@ export interface ClosedVisit {
   browser: string;
   os: string;
   goals: readonly Goal[];
-  /** Visible time reported by the script, or the span between first and last request. */
-  durationMs: number;
+  /** The span the visit was seen for, or null when nothing after the first page says how long it stayed. */
+  durationMs: number | null;
 }
 
 export interface VisitCounter {
@@ -164,7 +173,7 @@ export function visitCounters(v: ClosedVisit): VisitCounter[] {
   }
   out.push(
     { dimension: "v_pages", key: sessionTabsBucket(v.pageCount) },
-    { dimension: "v_time", key: dwellBucket(v.durationMs) },
+    ...(v.durationMs === null ? [] : [{ dimension: "v_time" as const, key: dwellBucket(v.durationMs) }]),
     { dimension: "v_source", key: v.source },
     { dimension: "v_referrer", key: v.referrer },
     { dimension: "v_device", key: v.device },
@@ -249,4 +258,10 @@ export type HitReport = Omit<HitRecord, "ip" | "viaCdn"> & {
   /** X-Forwarded-For and CF-Connecting-IP, verbatim. */
   forwardedFor?: string;
   cfConnectingIp?: string;
+};
+
+/** A script report or render ping, as the web app passes it on. */
+export type PulseReport = Pick<HitReport, "peer" | "forwardedFor" | "cfConnectingIp" | "ua" | "objection"> & {
+  /** The script's body, unread. Absent for the render ping. */
+  payload?: string;
 };

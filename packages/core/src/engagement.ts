@@ -277,11 +277,17 @@ export type AnalyticsDimension = (typeof ANALYTICS_DIMENSIONS)[number];
  * It is evidence for the server's classifier and is never stored as a counter.
  */
 export const AUTOMATION_SIGNAL = { d: "automation", k: "webdriver" } as const;
+/** The window has no screen around it, as in a headless browser. Evidence, never a counter. */
+export const WINDOWLESS_SIGNAL = { d: "automation", k: "windowless" } as const;
+/** A mouse, key or touch event the browser marked as real. Evidence, never a counter. */
+export const INPUT_SIGNAL = { d: "input", k: "trusted" } as const;
+/** The page was put away. It says how long the visit lasted when nothing else is left to send. */
+export const HIDDEN_SIGNAL = { d: "input", k: "hidden" } as const;
 
 /** One event as it travels from browser to server. Intentionally tiny. */
 export interface TrackEvent {
   /** dimension */
-  d: EngagementDimension | typeof AUTOMATION_SIGNAL.d;
+  d: EngagementDimension | typeof AUTOMATION_SIGNAL.d | typeof INPUT_SIGNAL.d;
   /** key (already coarsened/bucketed by the client) */
   k: string;
 }
@@ -329,7 +335,7 @@ export function validateTrackEvent(
 ): { dimension: EngagementDimension; key: string } | null {
   const { d, k } = event;
   if (typeof k !== "string" || k.length === 0 || k.length > 64) return null;
-  if (d === AUTOMATION_SIGNAL.d || RETIRED_ENGAGEMENT_DIMENSIONS.includes(d)) return null;
+  if (d === AUTOMATION_SIGNAL.d || d === INPUT_SIGNAL.d || RETIRED_ENGAGEMENT_DIMENSIONS.includes(d)) return null;
 
   const ok = (cond: boolean) => (cond ? { dimension: d, key: k } : null);
   // Past the guard above, `d` can only be a stored dimension.

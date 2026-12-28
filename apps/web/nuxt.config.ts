@@ -122,6 +122,9 @@ export default defineNuxtConfig({
         { name: "description", content: SITE_DESCRIPTION },
         { name: "theme-color", content: "#8b5cf6" },
       ],
+      // Asks for an image only when the page is actually rendered, which a program
+      // that merely downloads it never does (server/api/seen.get.ts).
+      style: [{ innerHTML: 'body::after{content:"";position:absolute;width:0;height:0;background:url(/api/seen)}' }],
       link: [
         { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
         { rel: "mask-icon", href: "/favicon.svg", color: "#8b5cf6" },

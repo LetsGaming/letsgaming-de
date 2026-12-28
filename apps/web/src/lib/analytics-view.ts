@@ -132,7 +132,7 @@ export interface TileView {
 const TILE_COPY: Record<TileId, { label: string; help: string; unit: string }> = {
   humanVisits: {
     label: "Human visits",
-    help: "Visits that high confidence or likely human evidence points to. Visits we cannot tell apart are left out.",
+    help: "Visits where a browser rendered the page or someone used it. Requests that only looked like a browser are left out.",
     unit: "",
   },
   visitors: {
@@ -147,7 +147,7 @@ const TILE_COPY: Record<TileId, { label: string; help: string; unit: string }> =
   },
   engagedShare: {
     label: "Engaged visits",
-    help: "Share of human visits in which the page reported scrolling, a click or time spent.",
+    help: "Share of human visits with a mouse, touch or keyboard action.",
     unit: "",
   },
 };
@@ -430,7 +430,7 @@ export function visitSeries(chart: ReportChart, showAutomated: boolean): BarSeri
   const list: BarSeries[] = [
     { key: "high", label: "High confidence", color: "var(--stack-1)", values: chart.high },
     { key: "likely", label: "Likely human", color: "var(--stack-3)", values: chart.likely },
-    { key: "unknown", label: "Unknown", color: "var(--stack-7)", values: chart.unknown },
+    { key: "unknown", label: "Unconfirmed", color: "var(--stack-7)", values: chart.unknown },
   ];
   if (showAutomated) list.push({ key: "automated", label: "Automated", color: "var(--muted)", values: chart.automated, quiet: true });
   return list;
@@ -468,7 +468,7 @@ export function visitSplit(visits: Record<VisitClass, number>): VisitSplit {
 export const REQUEST_CLASS_LABELS: Record<string, string> = {
   high: "High confidence",
   likely: "Likely human",
-  unknown: "Unknown",
+  unknown: "Unconfirmed",
   likely_auto: "Likely automated",
   auto: "Automated",
   objection: "Visitors who asked not to be measured",
@@ -534,7 +534,10 @@ const REASON_LABELS: Record<string, string> = {
   "not-via-cdn": "Did not arrive through the site's CDN",
   "rate-limit": "Sent requests faster than a person can",
   "script-webdriver": "The page reported that a program drives the browser",
-  interaction: "Scrolled, clicked or stayed on the page",
+  interaction: "Used the mouse, touch or keyboard",
+  "page-rendered": "The browser rendered the page",
+  "no-screen": "Window without a screen, as a headless browser has",
+  datacenter: "Address of a cloud provider, where servers run",
   "nav-headers": "Request looks like a browser opening a page",
   "script-ran": "The page script ran",
   "no-evidence": "No sign either way",

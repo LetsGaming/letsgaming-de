@@ -477,7 +477,12 @@ paths:
         the time bucket is assigned server-side. A request with `DNT: 1`, `Sec-GPC: 1` or the
         opt-out cookie is answered and its events dropped, and the open visit of that client is
         discarded. A body of `{"objection": true}`, sent by the Settings toggle, does the same.
-        Returns `204` with no body.
+        A batch can also carry `automation/webdriver`, `automation/windowless`, `input/trusted`
+        and `input/hidden`: evidence for the visit, never counted. While the open visit looks like
+        a program's (no screen around its window, a cloud provider's address, or webdriver) and no
+        input was reported, its events are not counted either. Returns `204` with no body.
+        The site's script calls this path on the web app's host, which passes the body on to
+        `/internal/pulse` and always answers `204`.
       security: []
       requestBody:
         required: true
@@ -496,7 +501,7 @@ paths:
               description: A JSON `PulseBatch` sent as text/plain by `sendBeacon`.
       responses:
         "204":
-          description: Accepted (valid events folded into counters). No body.
+          description: Accepted. No body.
         "400":
           description: Unparseable body, or neither `events` nor `objection`.
         "429":
@@ -530,6 +535,43 @@ paths:
           description: Accepted. No body.
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /internal/pulse:
+    post:
+      tags: [Internal]
+      summary: Pass on a script report or render ping
+      description: |
+        Called by the web app for `POST /api/pulse` and `GET /api/seen` on the site's own host, so
+        that both arrive from the address the page was asked for from. Without `payload` it is the
+        render ping. The route is registered only when `ANALYTICS_INGEST_KEY` is configured, and
+        is not meant for browsers.
+      security: []
+      parameters:
+        - name: x-lg-ingest-key
+          in: header
+          required: true
+          description: The shared ingest key.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [peer, ua, objection]
+              properties:
+                peer: { type: string, maxLength: 64, description: The connection peer the web app saw. }
+                forwardedFor: { type: string, maxLength: 512 }
+                cfConnectingIp: { type: string, maxLength: 64 }
+                ua: { type: string, maxLength: 512 }
+                objection: { type: boolean, description: "The request carried DNT, GPC or the opt-out cookie. The open visit is dropped." }
+                payload: { type: string, maxLength: 16384, description: "The script's body as received by /api/pulse. Absent for the render ping." }
+      responses:
+        "204":
+          description: Accepted. No body.
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { description: Too many reports from this client. }
 
   # ─────────────────────────────────── Auth ───────────────────────────────────
   /auth/github/login:
@@ -2338,10 +2380,11 @@ components:
       description: |
         The analytics dashboard's data (`AnalyticsReport` in `@lg/core`). Visit classes are
         `high` and `likely` (estimated human), `unknown`, `likely_auto` and `auto`.
-      required: [range, since, measured, partial, headline, chart, traffic, automated, evidence, sources, referrers, referrerRules, pages, flows, goals, devices, visitLength, visitPages, when, script, insights, legacy]
+      required: [range, since, definitionSince, measured, partial, headline, chart, traffic, automated, evidence, sources, referrers, referrerRules, pages, flows, goals, devices, visitLength, visitPages, when, script, insights, legacy]
       properties:
         range: { $ref: "#/components/schemas/ReportRange" }
         since: { type: [string, "null"], description: UTC hour bucket of the first classified visit. Null when nothing was measured yet. }
+        definitionSince: { type: [string, "null"], description: "UTC hour bucket from which request headers alone no longer count as a person. A previous period that starts earlier is not compared." }
         measured: { type: boolean, description: False when the window ends before `since` (or there is no `since`). }
         partial: { type: boolean, description: True when the window starts before `since`. }
         headline:
@@ -2391,7 +2434,7 @@ components:
                   status: { type: string, enum: [verified, declared, likely] }
                   count: { type: integer }
             reasons: { type: array, items: { $ref: "#/components/schemas/AnalyticsRow" }, description: Rule ids that put visits in an automated class. }
-        evidence: { type: array, items: { $ref: "#/components/schemas/AnalyticsRow" }, description: "Why visits were put in a human or unknown class (interaction, nav-headers, script-ran, no-evidence)." }
+        evidence: { type: array, items: { $ref: "#/components/schemas/AnalyticsRow" }, description: "Why visits were put in a human or unknown class (interaction, page-rendered, nav-headers, no-screen, datacenter, no-evidence; script-ran in stored history only)." }
         sources:
           type: object
           required: [total, rows]
@@ -2587,7 +2630,7 @@ components:
       properties:
         events:
           type: array
-          maxItems: 40
+          maxItems: 80
           items:
             type: object
             description: One engagement event.

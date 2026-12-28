@@ -45,7 +45,16 @@ useSeo({
       Geheimwert wird zu jedem Tageswechsel und bei jedem Neustart ersetzt. Eine
       Wiedererkennung über mehrere Tage ist damit ausgeschlossen. Die IP-Adresse wird
       zusätzlich mit den öffentlich bekannt gegebenen Adressbereichen von Suchmaschinen und
-      KI-Crawlern abgeglichen, um deren Zugriffe von menschlichen Besuchen zu trennen.
+      KI-Crawlern abgeglichen, um deren Zugriffe von menschlichen Besuchen zu trennen, ebenso
+      mit den veröffentlichten Adressbereichen von Cloud-Anbietern, weil von dort meist
+      Programme und selten Besucher kommen. Die Listen lädt der Server selbst herunter; Ihre
+      IP-Adresse verlässt ihn dabei nicht.
+    </p>
+    <p>
+      Jede dargestellte Seite lädt außerdem ein unsichtbares Bild vom selben Server. Daran ist
+      zu erkennen, dass ein Browser die Seite angezeigt und nicht nur ein Programm sie
+      heruntergeladen hat. Der Aufruf enthält keine Kennung, und auf Ihrem Gerät wird dafür
+      nichts gespeichert. Bei einem Widerspruch wird er verworfen.
     </p>
     <p>
       <b>Gespeichert</b> werden am Ende eines Besuchs nur zusammengefasste Zählwerte ohne
@@ -71,13 +80,16 @@ useSeo({
 
     <h2>Messung im Browser (ohne Cookies)</h2>
     <p>
-      Ein kleines Skript auf der Seite ergänzt, was der Server nicht sehen kann: ob eine Seite
-      tatsächlich angesehen wurde (Scrollen, ein Klick oder einige Sekunden sichtbare Zeit),
-      wie weit gescrollt wurde (in Viertelschritten), ungefähr wie lange ein Bereich sichtbar
-      war (in groben Zeitspannen, nicht sekundengenau), welche Abschnitte ins Bild kamen,
-      welche benannten Schaltflächen und Projekte angeklickt wurden sowie die <b>grobe</b>
-      Fensterbreite (Mobil/Tablet/Desktop). Es werden keine exakten Bildschirm- oder
-      Gerätemerkmale erfasst (kein Fingerprinting) und keine Eingaben in Formulare.
+      Ein kleines Skript auf der Seite ergänzt, was der Server nicht sehen kann: ob Maus,
+      Tastatur oder Touch benutzt wurden (nur ja oder nein, nicht was oder wo), ob eine Seite
+      angesehen wurde (Scrollen, ein Klick oder einige Sekunden sichtbare Zeit), wann sie in den
+      Hintergrund geht, wie weit gescrollt wurde (in Viertelschritten), ungefähr wie lange ein
+      Bereich sichtbar war (in groben Zeitspannen, nicht sekundengenau), welche Abschnitte ins
+      Bild kamen, welche benannten Schaltflächen und Projekte angeklickt wurden sowie die
+      <b>grobe</b> Fensterbreite (Mobil/Tablet/Desktop). Um automatisierte Programme zu erkennen,
+      vergleicht es außerdem im Browser Fenster- und Bildschirmgröße und meldet nur, wenn beide
+      nicht zueinander passen. Es werden keine exakten Bildschirm- oder Gerätemerkmale
+      übertragen (kein Fingerprinting) und keine Eingaben in Formulare.
     </p>
     <p>
       Das Skript setzt <b>keine Cookies</b>, speichert nichts auf Ihrem Gerät und überträgt

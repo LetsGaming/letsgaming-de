@@ -41,7 +41,7 @@ function lastHops(v: unknown): string | null {
   return hops.length ? hops.join(", ") : null;
 }
 
-function sameKey(given: unknown, expected: string): boolean {
+export function sameKey(given: unknown, expected: string): boolean {
   if (typeof given !== "string") return false;
   const a = Buffer.from(given);
   const b = Buffer.from(expected);

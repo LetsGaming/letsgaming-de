@@ -30,7 +30,7 @@ const caption = computed(() => {
       <h3 id="visits-over-time">
         Visits over time
         <EstimateTag />
-        <HelpTip text="Human visits are split by how sure we are: high confidence means the page saw scrolling, a click or time spent. Unknown visits show no sign either way and are not counted as human." />
+        <HelpTip text="Human visits are split by how sure we are: high confidence means someone used the mouse, touch or keyboard, likely means a browser rendered the page. Unconfirmed visits showed neither and are not counted as human." />
       </h3>
       <ToggleSwitch v-model="showAutomated">Show automated</ToggleSwitch>
     </div>

@@ -45,7 +45,7 @@ test("a reported page request becomes a visit when the app closes", async () => 
   assert.equal((await post(app, record())).statusCode, 204);
   assert.deepEqual(classes(), [], "an open visit is not stored");
   await app.close();
-  assert.deepEqual(classes(), [{ key: "likely", count: 1 }]);
+  assert.deepEqual(classes(), [{ key: "unknown", count: 1 }], "headers alone prove nothing");
 });
 
 test("the page's own API call and script events join the visit by address and user agent", async () => {
@@ -56,11 +56,29 @@ test("the page's own API call and script events join the visit by address and us
     url: "/api/pulse",
     remoteAddress: "127.0.0.1",
     headers: { "content-type": "text/plain", "user-agent": CHROME },
-    payload: JSON.stringify({ events: [{ d: "visit", k: "scroll" }, { d: "click", k: "github-profile" }] }),
+    payload: JSON.stringify({ events: [{ d: "input", k: "trusted" }, { d: "click", k: "github-profile" }] }),
   });
   await app.close();
   assert.deepEqual(classes(), [{ key: "high", count: 1 }]);
   assert.deepEqual(store.analytics.topHourly("v_goal", "0000", "9999", 10), [{ key: "outbound", count: 1 }]);
+});
+
+test("reports the web app passes on join the visit of the client that sent them", async () => {
+  const { app, store, classes } = await setup();
+  const pass = (body: Record<string, unknown>, key = KEY) =>
+    app.inject({
+      method: "POST",
+      url: "/internal/pulse",
+      headers: { "content-type": "application/json", "x-lg-ingest-key": key },
+      payload: JSON.stringify({ peer: "127.0.0.1", ua: CHROME, objection: false, ...body }),
+    });
+  await post(app, record());
+  assert.equal((await pass({}, "wrong")).statusCode, 401);
+  assert.equal((await pass({})).statusCode, 204, "the render ping");
+  assert.equal((await pass({ payload: JSON.stringify({ events: [{ d: "input", k: "trusted" }, { d: "click", k: "nav" }] }) })).statusCode, 204);
+  await app.close();
+  assert.deepEqual(classes(), [{ key: "high", count: 1 }]);
+  assert.deepEqual(store.analytics.topHourly("click", "0000", "9999", 10), [{ key: "nav", count: 1 }]);
 });
 
 test("an automated browser that reports itself is not a person", async () => {

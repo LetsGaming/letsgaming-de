@@ -158,6 +158,7 @@ const metric = (over: Partial<ReportMetric> = {}): ReportMetric => ({
 const emptyAnalytics = (): AnalyticsReport => ({
   range: { from: "2026-07-17", to: "2026-07-17", hours: 24, unit: "day", timeZone: "UTC", previous: null },
   since: null,
+  definitionSince: null,
   measured: false,
   partial: false,
   headline: { humanVisits: metric(), visitors: metric(), pagesPerVisit: metric(), engagedShare: metric() },

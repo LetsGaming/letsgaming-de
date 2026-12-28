@@ -63,6 +63,7 @@ function setVisibility(v: string) {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  Object.defineProperty(window, "screen", { configurable: true, value: { width: 1920, height: 1080 } });
   sent = [];
   notices = 0;
   pending = [];
@@ -190,6 +191,30 @@ describe("visit confirmation", () => {
     expect(await dims()).not.toContain("visit");
     vi.advanceTimersByTime(300);
     expect((await batches()).flat()).toContainEqual({ d: "visit", k: "dwell" });
+  });
+});
+
+describe("evidence about the browser", () => {
+  const keys = async () => (await batches()).flat().map((e) => `${e.d}:${e.k}`);
+
+  it("says so when the window has no screen around it", async () => {
+    Object.defineProperty(window, "screen", { configurable: true, value: { width: window.innerWidth, height: window.innerHeight } });
+    const { initTracking } = await load();
+    initTracking("home");
+    expect(await keys()).toContain("automation:windowless");
+  });
+
+  it("does not say so for a window on a screen", async () => {
+    const { initTracking } = await load();
+    initTracking("home");
+    expect(await keys()).not.toContain("automation:windowless");
+  });
+
+  it("takes no event a script made up for input", async () => {
+    const { initTracking } = await load();
+    initTracking("home");
+    for (const type of ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"]) window.dispatchEvent(new Event(type));
+    expect(await keys()).not.toContain("input:trusted");
   });
 });
 

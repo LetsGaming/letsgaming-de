@@ -73,6 +73,8 @@ export interface VisitAssemblerOptions {
   record: (hits: HourlyHit[]) => void;
   ownHost?: string;
   expectCdn?: boolean;
+  /** Whether an address belongs to a cloud provider. */
+  datacenter?: (ip: string) => boolean;
   /** True or false when the operator of a declared crawler publishes its addresses, null when not. */
   verify?: (ua: string, ip: string) => boolean | null;
   /** Upper bound of the per-day visitor set. Defaults to MAX_COUNTED_VISITORS. */
@@ -97,7 +99,11 @@ interface OpenVisit {
   verified?: boolean | null;
   reasons: Set<string>;
   navHeaders: boolean;
-  scriptRan: boolean;
+  rendered: boolean;
+  /** The script reported at least once, so the span says something about the stay. */
+  reported: boolean;
+  windowless: boolean;
+  datacenter: boolean;
   interacted: boolean;
   goals: Set<Goal>;
   recentPages: number[];
@@ -127,8 +133,13 @@ export interface VisitAssembler {
   hit(record: HitRecord): void;
   /** A public API request the server answered itself. */
   api(call: ApiCall): void;
-  /** Events the in-page script posted. */
-  script(ip: string, ua: string, events: readonly ScriptEvent[]): void;
+  /**
+   * Events the in-page script posted. False when they should not be counted
+   * either: the visit looks like a program's and no input says otherwise.
+   */
+  script(ip: string, ua: string, events: readonly ScriptEvent[]): boolean;
+  /** A browser asked for the image only a rendered page asks for. */
+  rendered(ip: string, ua: string): void;
   /** Drop a client's open visit without counting it: they have objected. */
   forget(ip: string, ua: string): void;
   /** Close visits that have been idle too long. */
@@ -151,13 +162,16 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
 
   const close = (key: string, visit: OpenVisit): void => {
     open.delete(key);
-    const botReasons = [...visit.reasons].filter((r) => !(visit.interacted && SOFT_REASONS.has(r)));
+    const person = visit.interacted || (visit.rendered && !visit.windowless);
+    const botReasons = [...visit.reasons].filter((r) => !(person && SOFT_REASONS.has(r)));
     const verdict = classifyVisit({
       ...(visit.declared ? { declared: visit.declared } : {}),
       ...(visit.verified !== undefined ? { verified: visit.verified } : {}),
       botReasons,
       navHeaders: visit.navHeaders,
-      scriptRan: visit.scriptRan,
+      rendered: visit.rendered,
+      windowless: visit.windowless,
+      datacenter: visit.datacenter,
       interacted: visit.interacted,
     });
     const human = isHumanClass(verdict.class);
@@ -182,7 +196,7 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
       browser: visit.agent?.browser ?? "Other",
       os: visit.agent?.os ?? "Other",
       goals: [...visit.goals],
-      durationMs: visit.last - visit.first,
+      durationMs: visit.reported || visit.pageCount > 1 ? visit.last - visit.first : null,
     });
     for (const c of counters) hits.push({ bucket: bucketFor(c.dimension, visit.first), dimension: c.dimension, key: c.key });
     for (let i = 0; i < requests; i++) hits.push({ bucket: hourBucket(visit.first), dimension: "req", key: verdict.class });
@@ -245,7 +259,10 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
       agent: null,
       reasons: new Set(),
       navHeaders: false,
-      scriptRan: false,
+      rendered: false,
+      reported: false,
+      windowless: false,
+      datacenter: false,
       interacted: false,
       goals: new Set(),
       recentPages: [],
@@ -312,6 +329,7 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
         visit.referrer = referrerKeyOf(record.path, record.referrer, options.ownHost);
         visit.source = sourceOf(visit.referrer);
         visit.agent = parseUserAgent(record.ua);
+        visit.datacenter = options.datacenter?.(record.ip) === true;
       }
       visit.pageCount++;
       if (visit.pages.length < MAX_VISIT_PAGES) visit.pages.push(pathKey(pathOf(record.path)));
@@ -322,6 +340,14 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
 
     forget,
 
+    rendered(ip, ua) {
+      rotate();
+      const visit = live(keyOf(ip, ua));
+      if (!visit) return;
+      visit.last = now();
+      visit.rendered = true;
+    },
+
     api(call) {
       rotate();
       // Never opens a visit: the site's own server also calls the API, and a page
@@ -330,7 +356,7 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
       if (!visit) return;
       visit.last = now();
       const path = pathOf(call.path);
-      if (call.method === "GET" && FUNCTIONAL_API.test(path)) visit.scriptRan = true;
+      if (call.method === "GET" && FUNCTIONAL_API.test(path)) visit.rendered = true;
       if (call.method === "POST" && call.status >= 200 && call.status < 300) {
         const goal = GOAL_ROUTES.find((r) => r.path.test(path))?.goal;
         if (goal) visit.goals.add(goal);
@@ -340,15 +366,20 @@ export function createVisitAssembler(options: VisitAssemblerOptions): VisitAssem
     script(ip, ua, events) {
       rotate();
       const visit = live(keyOf(ip, ua));
-      if (!visit) return;
+      if (!visit) return true;
       visit.last = now();
-      visit.scriptRan = true;
+      visit.rendered = true;
+      visit.reported = true;
       for (const e of events) {
+        if (e.dimension === "input" && e.key === "hidden") continue;
         if (e.dimension === "tab") addMove(visit, e.key === homeArea() ? "/" : pathKey(`/${e.key}`));
-        else if (e.dimension === "visit") visit.interacted = true;
+        else if (e.dimension === "input") visit.interacted = true;
+        else if (e.dimension === "automation" && e.key === "windowless") visit.windowless = true;
         else if (e.dimension === "automation") visit.reasons.add(HEADER_RULE.webdriver);
         else if (e.dimension === "click" && OUTBOUND_CLICKS.has(e.key)) visit.goals.add("outbound");
       }
+      const doubted = visit.windowless || visit.datacenter || visit.reasons.has(HEADER_RULE.webdriver);
+      return visit.interacted || !doubted;
     },
 
     sweep() {

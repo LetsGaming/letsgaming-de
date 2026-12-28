@@ -60,6 +60,7 @@ export async function buildApp(
     logStream?: { write(line: string): void };
     visits?: VisitAssembler;
     verifyCrawler?: (ua: string, ip: string) => boolean | null;
+    isDatacenter?: (ip: string) => boolean;
   } = {},
 ): Promise<FastifyInstance> {
   const app = Fastify({
@@ -138,6 +139,7 @@ export async function buildApp(
       ...(env.analyticsVisitIdleMs ? { idleMs: env.analyticsVisitIdleMs } : {}),
       homeArea: () => store.ia.getNav()[0]?.id ?? AREA.home,
       ...(deps.verifyCrawler ? { verify: deps.verifyCrawler } : {}),
+      ...(deps.isDatacenter ? { datacenter: deps.isDatacenter } : {}),
     });
   const resolveClient = createClientResolver({ trustProxy: env.trustProxy });
   const clientOf = (req: FastifyRequest) =>
@@ -166,7 +168,7 @@ export async function buildApp(
 
   registerHealthRoutes(app, store);
   registerReadRoutes(app, store, env);
-  registerTrackRoutes(app, store, env, visits, (req) => clientOf(req).ip);
+  registerTrackRoutes(app, store, env, visits, resolveClient, (req) => clientOf(req).ip);
   registerHitRoutes(app, env, visits, resolveClient);
   registerContactRoutes(app, env);
   registerGuestbookRoutes(app, store);

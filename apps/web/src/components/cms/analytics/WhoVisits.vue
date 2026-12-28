@@ -21,7 +21,7 @@ const props = defineProps<{ report: AnalyticsReport }>();
 const split = computed(() => visitSplit(props.report.traffic.visits));
 const parts = computed(() => [
   { key: "human", label: "Human", count: split.value.human, color: "var(--stack-1)", quiet: false, estimate: true },
-  { key: "unknown", label: "Unknown", count: split.value.unknown, color: "var(--stack-7)", quiet: false, estimate: false },
+  { key: "unknown", label: "Unconfirmed", count: split.value.unknown, color: "var(--stack-7)", quiet: false, estimate: false },
   { key: "automated", label: "Automated", count: split.value.automated, color: "var(--muted)", quiet: true, estimate: false },
 ]);
 const share = (n: number) => (split.value.total >= MIN_BASE ? formatPercent(n / split.value.total) : "");
@@ -57,7 +57,7 @@ const requests = computed(() => labelRows(props.report.traffic.requests, request
       </ul>
       <p class="muted line">
         {{ formatCount(split.high) }} high confidence, {{ formatCount(split.likely) }} likely human.
-        Unknown visits are not counted as people.
+        Unconfirmed visits are not counted as people.
       </p>
     </template>
 
@@ -95,7 +95,7 @@ const requests = computed(() => labelRows(props.report.traffic.requests, request
         />
         <AnalyticsCard
           bare
-          title="Why visits count as human or unknown"
+          title="Why visits count as human or unconfirmed"
           :rows="evidence"
           :initial="6"
           empty="Nothing recorded in this range."

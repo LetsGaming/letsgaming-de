@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { AnalyticsReport } from "@lg/core";
-import { bucketRows, dwellLabel, formatCount, pagesLabel, prettifyId } from "../../../lib/analytics-view";
+import { bucketRows, dwellLabel, formatCount, formatDate, pagesLabel, prettifyId } from "../../../lib/analytics-view";
 import AnalyticsCard from "../AnalyticsCard.vue";
 
 const props = defineProps<{ report: AnalyticsReport; legacyOpen: boolean }>();
@@ -27,7 +27,13 @@ const objections = computed(() => props.report.traffic.requests.find((r) => r.ke
       <p>
         <b>What "estimate" means.</b>
         Visits are counted without cookies or stored identifiers and judged by how they behaved. A few people are missed
-        or counted twice, and some programs pass as people. Plain counts, such as requests and automated visits, are exact.
+        or counted twice, and a program built to imitate a person can pass. Plain counts, such as requests and automated visits, are exact.
+        Visit length covers only visits where it could be measured.
+      </p>
+      <p v-if="report.definitionSince">
+        <b>Changed definition.</b>
+        Since {{ formatDate(report.definitionSince) }} a visit counts as human only if a browser rendered the page or
+        someone used it. Earlier days also counted requests that only looked like a browser.
       </p>
 
       <div class="pair">
@@ -40,7 +46,7 @@ const objections = computed(() => props.report.traffic.requests.find((r) => r.ke
         <p class="muted">
           {{
             report.script.enabled
-              ? "On. The page reports scrolling, clicks and time on page, which is what separates high confidence visits from likely ones."
+              ? "On. The page reports mouse, touch and keyboard use, which is what separates high confidence visits from likely ones, plus scrolling, clicks and time on page."
               : "Off. Scroll, click and time figures stay empty, and no visit can reach high confidence."
           }}
         </p>

@@ -23,6 +23,12 @@ function setup(over: Partial<VisitAssemblerOptions> = {}) {
     now: () => clock,
     ...over,
   });
+  // A navigation stands for a real browser here, which renders what it asked for.
+  const hit = assembler.hit;
+  assembler.hit = (record) => {
+    hit(record);
+    if (record.fetchMode === "navigate" && !record.soft && !record.objection) assembler.rendered(record.ip, record.ua);
+  };
   const count = (dimension: string, key?: string): number =>
     hits.filter((h) => h.dimension === dimension && (key === undefined || h.key === key)).length;
   const keys = (dimension: string): string[] => hits.filter((h) => h.dimension === dimension).map((h) => h.key);
@@ -48,7 +54,7 @@ const browser = (over: Partial<HitRecord> = {}): HitRecord => ({
 const script = (over: Partial<HitRecord> = {}): HitRecord =>
   browser({ fetchMode: undefined, fetchDest: undefined, acceptLanguage: false, ...over });
 
-test("a browser navigation with no script is likely human, with its pages and source", () => {
+test("a browser navigation that was rendered is likely human, with its pages and source", () => {
   const { assembler, count, keys, advance } = setup();
   assembler.hit(browser({ path: "/?utm_source=discord", referrer: "https://www.google.com/" }));
   advance(MINUTE);
@@ -92,7 +98,7 @@ test("interaction reported by the page makes the visit high confidence and recor
   assembler.hit(browser());
   assembler.api({ ip: "198.51.100.7", ua: CHROME, method: "GET", path: "/api/presence", status: 200 });
   assembler.script("198.51.100.7", CHROME, [
-    { dimension: "visit", key: "scroll" },
+    { dimension: "input", key: "trusted" },
     { dimension: "click", key: "github-profile" },
   ]);
   assembler.api({ ip: "198.51.100.7", ua: CHROME, method: "POST", path: "/api/contact", status: 204 });
@@ -150,7 +156,7 @@ test("a modern user agent without browser headers is likely automated", () => {
 test("header signals are overridden when the page reports a person", () => {
   const { assembler, count } = setup();
   assembler.hit(browser({ acceptLanguage: false }));
-  assembler.script("198.51.100.7", CHROME, [{ dimension: "visit", key: "dwell" }]);
+  assembler.script("198.51.100.7", CHROME, [{ dimension: "input", key: "trusted" }]);
   assembler.flush();
   assert.equal(count("v_class", "high"), 1);
 });

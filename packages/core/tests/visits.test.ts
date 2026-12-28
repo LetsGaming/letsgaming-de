@@ -20,7 +20,9 @@ import {
 const evidence = (over: Partial<VisitEvidence> = {}): VisitEvidence => ({
   botReasons: [],
   navHeaders: false,
-  scriptRan: false,
+  rendered: false,
+  windowless: false,
+  datacenter: false,
   interacted: false,
   ...over,
 });
@@ -50,12 +52,25 @@ test("any automation signal outranks human evidence", () => {
   assert.deepEqual(verdict.reasons, ["probe-wordpress"]);
 });
 
-test("human classes need positive evidence; nothing either way is unknown", () => {
-  assert.equal(classifyVisit(evidence({ interacted: true })).class, "high");
-  assert.equal(classifyVisit(evidence({ navHeaders: true })).class, "likely");
-  assert.equal(classifyVisit(evidence({ scriptRan: true })).class, "likely");
+test("headers alone are not evidence of a person: a program can copy every one of them", () => {
+  assert.deepEqual(classifyVisit(evidence({ navHeaders: true })), { class: "unknown", reasons: [EVIDENCE_REASON.navHeaders] });
   assert.deepEqual(classifyVisit(evidence()), { class: "unknown", reasons: [EVIDENCE_REASON.none] });
 });
+
+test("a page that was rendered in a real window is likely human", () => {
+  assert.equal(classifyVisit(evidence({ rendered: true })).class, "likely");
+  assert.deepEqual(classifyVisit(evidence({ rendered: true, navHeaders: true })).reasons, [EVIDENCE_REASON.navHeaders, EVIDENCE_REASON.rendered]);
+});
+
+test("a window without a screen or a data-centre address stays unconfirmed until there is input", () => {
+  for (const tell of ["windowless", "datacenter"] as const) {
+    const quiet = classifyVisit(evidence({ rendered: true, [tell]: true }));
+    assert.equal(quiet.class, "unknown", tell);
+    assert.deepEqual(quiet.reasons, [EVIDENCE_REASON[tell]]);
+    assert.equal(classifyVisit(evidence({ rendered: true, interacted: true, [tell]: true })).class, "high", tell);
+  }
+});
+
 
 const visit = (over: Partial<ClosedVisit> = {}): ClosedVisit => ({
   verdict: { class: "likely", reasons: [EVIDENCE_REASON.navHeaders] },
