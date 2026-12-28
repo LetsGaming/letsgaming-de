@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-27
+
+- **A stricter human count.** A visit counts as human only if a browser showed the page or
+  someone used mouse, keyboard or touch. Programs that only copy a browser's headers, headless
+  browsers and silent visits from cloud servers now appear as "Unconfirmed", so the figure is
+  lower than before. Earlier days keep their old numbers.
+- **High confidence means real use.** It no longer counts a page that merely loaded.
+- **Visit length** leaves out visits it could not measure instead of calling them short.
+
 ## [4.2.1] - 2026-12-21
 
 - **Opting out covers the whole visit.** Turning the statistics off now also drops the visit
