@@ -20,7 +20,7 @@
     "analytics:rollup": "tsx src/analytics/rollup-cli.ts"
   },
   "dependencies": {
-    "@fastify/cookie": "^11.1.5",
+    "@fastify/cookie": "^11.1.6",
     "@fastify/cors": "^11.4.3",
     "@fastify/multipart": "^10.1.10",
     "@lg/core": "workspace:^",
